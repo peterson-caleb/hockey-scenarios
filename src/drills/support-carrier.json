@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 1,
+  "id": "support-carrier",
+  "revision": 1,
+  "title": "Support the puck carrier",
+  "objective": "When a teammate carries the puck under pressure, get beside them and a little inside so a short pass is open. Not on top of them, not far away.",
+  "role": "C",
+  "rink": {
+    "view": "half",
+    "widthFt": 85,
+    "lengthFt": 100,
+    "defend": "top"
+  },
+  "teams": {
+    "home": [
+      "G",
+      "D",
+      "C"
+    ],
+    "away": [
+      "F1"
+    ]
+  },
+  "setup": "You are the center. Our D has the puck.",
+  "iceCue": "Beside them, a little inside. Be the easy pass.",
+  "mirrorAllowed": true,
+  "speed": 1,
+  "timerMs": null,
+  "shared": [
+    {
+      "ms": 0,
+      "xy": {
+        "G": [
+          42.5,
+          13
+        ],
+        "D": [
+          64,
+          22
+        ],
+        "C": [
+          38,
+          40
+        ],
+        "F1": [
+          55,
+          88
+        ]
+      },
+      "puck": {
+        "holder": "D"
+      }
+    },
+    {
+      "ms": 1200,
+      "xy": {
+        "G": [
+          42.5,
+          13
+        ],
+        "D": [
+          66,
+          34
+        ],
+        "C": [
+          42,
+          44
+        ],
+        "F1": [
+          59,
+          74
+        ]
+      },
+      "puck": {
+        "holder": "D"
+      }
+    }
+  ],
+  "branches": [
+    {
+      "id": "pressure",
+      "weight": 1,
+      "frames": [
+        {
+          "ms": 2000,
+          "xy": {
+            "G": [
+              42.5,
+              13
+            ],
+            "D": [
+              67,
+              43
+            ],
+            "C": [
+              45,
+              47
+            ],
+            "F1": [
+              62,
+              64
+            ]
+          },
+          "puck": {
+            "holder": "D"
+          }
+        }
+      ],
+      "read": {
+        "ms": 2000,
+        "cue": "D",
+        "type": "move",
+        "prompt": "Where do you skate next?",
+        "zones": [
+          {
+            "id": "best",
+            "center": [
+              54,
+              56
+            ],
+            "r": 6,
+            "grade": 2,
+            "text": "Right beside them, a little inside. Now they can pass to you."
+          },
+          {
+            "id": "near",
+            "center": [
+              54,
+              56
+            ],
+            "r": 10,
+            "grade": 1,
+            "text": "That works. Get level with them so the pass is short."
+          }
+        ],
+        "fallback": {
+          "grade": 0,
+          "text": "Stay close to the puck carrier, a little inside, so they can pass to you."
+        }
+      },
+      "review": {
+        "model": [
+          {
+            "ms": 2800,
+            "xy": {
+              "D": [
+                68,
+                50
+              ],
+              "C": [
+                50,
+                52
+              ],
+              "F1": [
+                64,
+                60
+              ]
+            },
+            "puck": {
+              "holder": "D"
+            },
+            "caption": "Get beside them, a little inside."
+          },
+          {
+            "ms": 3200,
+            "xy": {
+              "D": [
+                68.5,
+                53
+              ],
+              "C": [
+                52,
+                54.5
+              ],
+              "F1": [
+                65.5,
+                60
+              ]
+            },
+            "puck": {
+              "holder": "D"
+            }
+          },
+          {
+            "ms": 3600,
+            "xy": {
+              "D": [
+                69,
+                55
+              ],
+              "C": [
+                54,
+                56.5
+              ],
+              "F1": [
+                66.5,
+                60
+              ]
+            },
+            "puck": {
+              "holder": "C"
+            },
+            "caption": "Next to them: an easy pass out of trouble."
+          }
+        ],
+        "contrast": {
+          "ifWithin": {
+            "center": [
+              67,
+              46
+            ],
+            "r": 7
+          },
+          "frames": [
+            {
+              "ms": 2800,
+              "xy": {
+                "D": [
+                  68,
+                  50
+                ],
+                "C": [
+                  62,
+                  50
+                ],
+                "F1": [
+                  64,
+                  60
+                ]
+              },
+              "puck": {
+                "holder": "D"
+              }
+            },
+            {
+              "ms": 3600,
+              "xy": {
+                "D": [
+                  69,
+                  54
+                ],
+                "C": [
+                  65,
+                  52
+                ],
+                "F1": [
+                  67,
+                  58.5
+                ]
+              },
+              "puck": {
+                "holder": "F1"
+              },
+              "caption": "Too close: one player covers you both.",
+              "highlight": [
+                "F1"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

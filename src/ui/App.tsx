@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import sample from '../drills/corner-read.json';
+import { SAMPLE, STARTERS } from '../drills';
 import type { Attempt } from '../core/session';
 import type { Drill } from '../core/types';
 import { parseDrillText, type Issue } from '../core/validate';
@@ -8,7 +8,6 @@ import { Editor, loadLibrary } from './Editor';
 import { Player } from './Player';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 
-const SAMPLE = sample as unknown as Drill;
 
 export function App() {
   const [drill, setDrill] = useState<Drill>(SAMPLE);
@@ -65,15 +64,29 @@ export function App() {
           <label>
             Drill
             <select
-              value={library.findIndex((x) => x.id === drill.id && x.revision === drill.revision)}
+              value={(() => {
+                const st = STARTERS.findIndex((x) => x.id === drill.id && x.revision === drill.revision);
+                if (st >= 0) return `s${st}`;
+                const li = library.findIndex((x) => x.id === drill.id && x.revision === drill.revision);
+                return li >= 0 ? `l${li}` : '';
+              })()}
               onChange={(e) => {
-                const i = Number(e.target.value);
-                setDrill(i < 0 ? SAMPLE : library[i]);
+                const v = e.target.value;
+                const i = Number(v.slice(1));
+                if (v[0] === 's') setDrill(STARTERS[i]);
+                else if (v[0] === 'l') setDrill(library[i]);
               }}
             >
-              <option value={-1}>Corner battle (sample)</option>
+              <option value="" disabled>
+                {drill.title} (unsaved)
+              </option>
+              {STARTERS.map((x, i) => (
+                <option key={x.id} value={`s${i}`}>
+                  {x.title} (starter)
+                </option>
+              ))}
               {library.map((x, i) => (
-                <option key={`${x.id}-${x.revision}`} value={i}>
+                <option key={`${x.id}-${x.revision}`} value={`l${i}`}>
                   {x.title} r{x.revision}
                 </option>
               ))}
@@ -137,9 +150,7 @@ export function App() {
               Export drill
             </button>
             <CopyButton data={() => drill} label="Copy drill JSON" />
-            <button className="ghost small" onClick={() => setDrill(SAMPLE)}>
-              Reset to sample
-            </button>
+
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
           </div>
           {settings.selection === 'shuffled' && drill.branches.filter((b) => b.weight > 0).length === 2 && (
@@ -164,7 +175,7 @@ export function App() {
 
       <main>
         {mode === 'player' ? (
-          <Player drill={drill} settings={settings} onAttempt={(a) => setAttempts((x) => [...x, a])} />
+          <Player key={`${drill.id}-${drill.revision}`} drill={drill} settings={settings} onAttempt={(a) => setAttempts((x) => [...x, a])} />
         ) : mode === 'build' ? (
           <Editor
             sample={SAMPLE}

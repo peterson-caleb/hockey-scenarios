@@ -36,6 +36,7 @@ import { parseDrillText, validateDrill } from '../core/validate';
 import { CopyButton, download } from './Bench';
 import { COLORS, Rink, puckOffset, type ZoneDraw } from './Rink';
 import { useClock } from './useClock';
+import { STARTERS } from '../drills';
 
 type Tool = 'move' | 'route' | 'puck' | 'target';
 const UNDO_LIMIT = 30; // spec C6 note
@@ -531,9 +532,11 @@ export function Editor({
             <button className="ghost small" onClick={() => startFrom(blankDrill('half'))}>
               Blank half ice
             </button>
-            <button className="ghost small" onClick={() => startFrom(copyDrill(sample))}>
-              Copy corner battle
-            </button>
+            {STARTERS.map((x) => (
+              <button key={x.id} className="ghost small" onClick={() => startFrom(copyDrill(x))}>
+                Copy {x.title.toLowerCase()}
+              </button>
+            ))}
             <button className="ghost small" onClick={() => startFrom(copyDrill(current))}>
               Copy drill in Player
             </button>

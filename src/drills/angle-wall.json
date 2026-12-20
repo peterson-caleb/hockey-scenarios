@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "id": "angle-wall",
+  "revision": 1,
+  "title": "Angle to the wall",
+  "objective": "Approach the puck carrier from the inside and ahead, so the only way left is the boards. Steer, no hit.",
+  "role": "C",
+  "rink": { "view": "half", "widthFt": 85, "lengthFt": 100, "defend": "top" },
+  "teams": { "home": ["G", "C"], "away": ["F1"] },
+  "setup": "You are the center. Their player is bringing the puck down the wall.",
+  "iceCue": "Inside and ahead. Give them only the wall.",
+  "mirrorAllowed": true,
+  "speed": 1,
+  "timerMs": null,
+  "shared": [
+    { "ms": 0, "xy": { "G": [42.5, 13], "C": [40, 64], "F1": [78, 96] }, "puck": { "holder": "F1" } },
+    { "ms": 1200, "xy": { "G": [42.5, 13], "C": [46, 61], "F1": [79, 81] }, "puck": { "holder": "F1" } }
+  ],
+  "branches": [
+    {
+      "id": "wall",
+      "weight": 1,
+      "frames": [
+        { "ms": 2000, "xy": { "G": [42.5, 13], "C": [50, 58], "F1": [79.5, 71] }, "puck": { "holder": "F1" } }
+      ],
+      "read": {
+        "ms": 2000,
+        "cue": "F1",
+        "type": "move",
+        "prompt": "Where do you skate next?",
+        "zones": [
+          { "id": "best", "center": [74, 50], "r": 6, "grade": 2, "text": "Inside and ahead of them. Now they only have the wall." },
+          { "id": "near", "center": [74, 50], "r": 10, "grade": 1, "text": "That works. Get there a step sooner, on their inside shoulder." }
+        ],
+        "fallback": { "grade": 0, "text": "Skate to where they are going, on their inside. Not straight at them." }
+      },
+      "review": {
+        "model": [
+          { "ms": 2800, "xy": { "C": [60, 55], "F1": [80.5, 62] }, "caption": "Skate to where they are going, not where they are." },
+          { "ms": 3600, "xy": { "C": [70, 51], "F1": [81.5, 54] } },
+          { "ms": 4400, "xy": { "G": [42.5, 13], "C": [77.5, 48], "F1": [82, 49] }, "puck": { "holder": "F1" }, "caption": "Inside and ahead. Only the wall is left." }
+        ],
+        "contrast": {
+          "ifWithin": { "center": [79.5, 70], "r": 8 },
+          "frames": [
+            { "ms": 2800, "xy": { "C": [60, 61], "F1": [76, 63] } },
+            { "ms": 3600, "xy": { "C": [68, 62], "F1": [69, 55] } },
+            { "ms": 4400, "xy": { "C": [67, 55], "F1": [61, 45] } },
+            { "ms": 5200, "xy": { "C": [63, 47], "F1": [54, 35] }, "puck": { "holder": "F1" }, "caption": "Straight at them: they cut to the middle.", "highlight": ["F1"] }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -11,7 +11,7 @@ import { canSpeak, speak, type Settings } from './settings';
 import { GradeBadge } from './GradeBadge';
 import { useClock } from './useClock';
 
-type Phase = 'ready' | 'watch' | 'choose' | 'hidden' | 'review' | 'summary';
+type Phase = 'ready' | 'demo' | 'watch' | 'choose' | 'hidden' | 'review' | 'summary';
 
 interface Rep {
   n: number;
@@ -21,6 +21,7 @@ interface Rep {
   firstKey: string | null;
   replays: number;
   afterReveal: boolean;
+  demoed: boolean;
 }
 
 interface Seg {
@@ -73,6 +74,7 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
       firstKey: null,
       replays: 0,
       afterReveal: false,
+      demoed: false,
     }),
     [drill, settings.mirror],
   );
@@ -103,7 +105,8 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
   }, [startSet]);
 
   const oriented = useMemo(() => (rep?.mirrored ? mirrorDrill(drill) : drill), [drill, rep?.mirrored]);
-  const branch = rep ? oriented.branches.find((b) => b.id === rep.branchId)! : oriented.branches[0];
+  // A rep from a previous drill can outlive one render after the drill changes.
+  const branch = (rep && oriented.branches.find((b) => b.id === rep.branchId)) || oriented.branches[0];
   const read = branch.read;
   const playTrack = useMemo(() => buildTrack(oriented, branch.id), [oriented, branch.id]);
   const offset = useMemo(() => puckOffset(oriented), [oriented]);
@@ -112,6 +115,20 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
     setToast(msg);
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 1800);
+  };
+
+  // Spec section 09: demonstrate the cue with a slow replay first, then ask without the hint.
+  const demo = () => {
+    if (!rep) return;
+    setRep({ ...rep, demoed: true });
+    setPhase('demo');
+    const mt = buildTrack(oriented, branch.id, 'model');
+    clock.play(0, trackEnd(mt), rate * 0.5, () => {
+      holdTimer.current = window.setTimeout(() => {
+        clock.seek(0);
+        setPhase('ready');
+      }, 1800);
+    });
   };
 
   const watch = () => {
@@ -169,7 +186,7 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
       grade: res.grade,
       attempt: rep.attempt,
       firstAttemptKey: rep.attempt > 1 ? rep.firstKey : null,
-      helpUsed: { replays: rep.replays, afterReveal: rep.afterReveal },
+      helpUsed: { replays: rep.replays, afterReveal: rep.afterReveal, demo: rep.demoed },
       responseMs: Math.round(performance.now() - chooseStart.current),
     };
     setAttempts((a) => [...a, att]);
@@ -229,24 +246,26 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
   };
 
   // ----- what to draw -----
+  const modelTrack = useMemo(() => buildTrack(oriented, branch.id, 'model'), [oriented, branch.id]);
   const seg = phase === 'review' ? segs[segIdx] : null;
-  const track = seg ? seg.track : playTrack;
+  const isDemo = phase === 'demo';
+  const track = seg ? seg.track : isDemo ? modelTrack : playTrack;
   const t = clock.t;
   const actors = sampleActors(track, ids, t);
   const puck = samplePuck(track, t, offset);
-  const deco = seg ? frameDecorations(track, t, read.ms + 1) : {};
+  const pastAsk = isDemo && t >= read.ms;
+  const deco = seg ? frameDecorations(track, t, read.ms + 1) : isDemo ? frameDecorations(track, t, 0) : {};
   const startC = sampleActors(playTrack, [oriented.role], read.ms)[oriented.role];
-  const modelTrack = useMemo(() => buildTrack(oriented, branch.id, 'model'), [oriented, branch.id]);
   const modelDest = sampleActors(modelTrack, [oriented.role], trackEnd(modelTrack))[oriented.role];
 
   const cueSide = drill.teams.home.includes(read.cue) ? 'Our' : 'Their';
   const holderAtRead = samplePuck(playTrack, read.ms)?.holder;
   const outcomeLine = branch.label ?? (holderAtRead === read.cue ? `${cueSide} ${read.cue} has the puck.` : `Watch ${cueSide.toLowerCase()} ${read.cue}.`);
 
-  const showZones = (phase === 'review') || (phase === 'choose' && settings.previewZones);
+  const showZones = phase === 'review' || pastAsk || (phase === 'choose' && settings.previewZones);
   const zones = showZones ? (read.zones ?? []).filter((z) => z.grade > 0).map((zone) => ({ zone })) : undefined;
-  const highlight = phase === 'review' ? (seg?.kind === 'contrast' ? deco.highlight ?? [read.cue] : [read.cue]) : undefined;
-  const arrow: [XY, XY] | null = phase === 'review' && seg?.kind === 'model' && startC && modelDest ? [startC, modelDest] : null;
+  const highlight = phase === 'review' || pastAsk ? deco.highlight ?? [read.cue] : undefined;
+  const arrow: [XY, XY] | null = ((phase === 'review' && seg?.kind === 'model') || pastAsk) && startC && modelDest ? [startC, modelDest] : null;
 
   const summary = useMemo(() => summarize(attempts), [attempts]);
 
@@ -255,13 +274,14 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
 
   const eyebrow = {
     ready: `Rep ${rep?.n ?? 1} of ${settings.setLength}`,
+    demo: pastAsk ? 'Demo: what we want' : 'Demo (slow)',
     watch: 'Watch',
     choose: rep && rep.attempt > 1 ? `Choose (retry ${rep.attempt - 1})` : 'Choose',
     hidden: 'Answer saved',
     review: 'Review',
     summary: 'Set complete',
   }[phase];
-  const heading = phase === 'ready' || phase === 'watch' ? drill.setup : phase === 'review' ? outcomeLine : phase === 'summary' ? drill.title : read.prompt;
+  const heading = phase === 'ready' || phase === 'watch' || isDemo ? drill.setup : phase === 'review' ? outcomeLine : phase === 'summary' ? drill.title : read.prompt;
 
   return (
     <div className="player">
@@ -293,7 +313,7 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
               markerLabel={phase === 'review' ? 'You' : undefined}
               arrow={arrow}
               pulseRole={phase === 'ready'}
-              caption={seg?.kind === 'contrast' ? deco.caption ?? null : null}
+              caption={seg || isDemo ? deco.caption ?? null : null}
               interactive={phase === 'choose'}
               onPointer={onPointer}
               onKey={onKey}
@@ -314,9 +334,31 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
 
           <div className="player-foot">
             {phase === 'ready' && (
-              <button className="primary wide" onClick={watch}>
-                Start
-              </button>
+              <div className="row">
+                <button className="secondary" onClick={demo}>
+                  Show me
+                </button>
+                <button className="primary" onClick={watch}>
+                  Start
+                </button>
+              </div>
+            )}
+            {phase === 'demo' && (
+              <div className="row">
+                <button className="secondary" onClick={clock.running ? clock.pause : clock.resume}>
+                  {clock.running ? 'Pause' : 'Resume'}
+                </button>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    window.clearTimeout(holdTimer.current);
+                    clock.seek(0);
+                    setPhase('ready');
+                  }}
+                >
+                  Done
+                </button>
+              </div>
             )}
             {phase === 'watch' && (
               <button className="secondary wide" onClick={clock.running ? clock.pause : clock.resume}>

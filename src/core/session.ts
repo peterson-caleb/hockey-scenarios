@@ -16,7 +16,7 @@ export interface Attempt {
   unscored?: 'skipped' | 'interrupted';
   attempt: number; // 1 = first answer
   firstAttemptKey: string | null; // retries link to the first attempt
-  helpUsed: { replays: number; afterReveal: boolean };
+  helpUsed: { replays: number; afterReveal: boolean; demo?: boolean };
   responseMs: number;
 }
 
