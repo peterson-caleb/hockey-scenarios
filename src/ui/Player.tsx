@@ -46,6 +46,15 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
   const [segIdx, setSegIdx] = useState(0);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [reviewDone, setReviewDone] = useState(false);
+  // Buttons that appear where Check was stay inert briefly, so the second tap of a
+  // double-tap on Check cannot hit Next play or Reveal (spec P3, T06).
+  const [locked, setLocked] = useState(false);
+  const lockTimer = useRef<number | undefined>(undefined);
+  const lockInputs = () => {
+    setLocked(true);
+    window.clearTimeout(lockTimer.current);
+    lockTimer.current = window.setTimeout(() => setLocked(false), 700);
+  };
   const dragging = useRef(false);
   const checking = useRef(false);
   const chooseStart = useRef(0);
@@ -167,6 +176,7 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
     onAttempt(att);
     setRep({ ...rep, firstKey: rep.firstKey ?? key });
     setResult(res);
+    lockInputs();
     if (settings.groupMode) setPhase('hidden');
     else startReview(res, marker);
   };
@@ -335,7 +345,7 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
             {phase === 'hidden' && result && marker && (
               <>
                 <p className="hint">Answer saved. Talk it over, then reveal.</p>
-                <button className="primary wide" onClick={() => startReview(result, marker)}>
+                <button className="primary wide" disabled={locked} onClick={() => startReview(result, marker)}>
                   Reveal
                 </button>
               </>
@@ -350,10 +360,10 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
                   <button className="ghost small" onClick={() => runSeg(segs, 0)} disabled={!reviewDone && clock.running}>
                     Replay
                   </button>
-                  <button className="secondary" onClick={tryAgain}>
+                  <button className="secondary" disabled={locked} onClick={tryAgain}>
                     Try again
                   </button>
-                  <button className="primary" onClick={nextPlay}>
+                  <button className="primary" disabled={locked} onClick={nextPlay}>
                     {rep && rep.n >= settings.setLength ? 'Finish set' : 'Next play'}
                   </button>
                 </div>

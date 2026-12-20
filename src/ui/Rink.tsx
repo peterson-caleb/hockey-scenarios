@@ -194,11 +194,6 @@ export function Rink(p: RinkProps) {
           <circle cx={p.marker[0]} cy={p.marker[1]} r={2.4} fill="rgba(255,255,255,0.7)" stroke={COLORS.teal} strokeWidth={0.6} strokeDasharray="1 0.6" />
           <line x1={p.marker[0] - 1.2} x2={p.marker[0] + 1.2} y1={p.marker[1]} y2={p.marker[1]} stroke={COLORS.teal} strokeWidth={0.35} />
           <line x1={p.marker[0]} x2={p.marker[0]} y1={p.marker[1] - 1.2} y2={p.marker[1] + 1.2} stroke={COLORS.teal} strokeWidth={0.35} />
-          {p.markerLabel && (
-            <text x={p.marker[0]} y={p.marker[1] + 5} className="marker-label">
-              {p.markerLabel}
-            </text>
-          )}
         </g>
       )}
 
@@ -223,6 +218,12 @@ export function Rink(p: RinkProps) {
           </g>
         );
       })}
+
+      {p.marker && p.markerLabel && (
+        <text x={p.marker[0]} y={p.marker[1] - 3.6} className="marker-label" pointerEvents="none">
+          {p.markerLabel}
+        </text>
+      )}
 
       {p.puck && <circle cx={p.puck.xy[0]} cy={p.puck.xy[1]} r={0.95} fill="#111" stroke="#fff" strokeWidth={0.3} pointerEvents="none" />}
 

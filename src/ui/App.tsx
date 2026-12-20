@@ -3,7 +3,7 @@ import sample from '../drills/corner-read.json';
 import type { Attempt } from '../core/session';
 import type { Drill } from '../core/types';
 import { parseDrillText, type Issue } from '../core/validate';
-import { Bench, download } from './Bench';
+import { Bench, CopyButton, download } from './Bench';
 import { Player } from './Player';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 
@@ -114,6 +114,7 @@ export function App() {
             <button className="secondary small" onClick={() => download(`${drill.id}-r${drill.revision}.json`, drill)}>
               Export drill
             </button>
+            <CopyButton data={() => drill} label="Copy drill JSON" />
             <button className="ghost small" onClick={() => setDrill(SAMPLE)}>
               Reset to sample
             </button>

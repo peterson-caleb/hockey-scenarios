@@ -334,6 +334,7 @@ export function Bench({
                 <button className="secondary small" onClick={() => download(`session-${Date.now()}.json`, attempts)}>
                   Download log
                 </button>
+                <CopyButton data={() => attempts} label="Copy log" />
                 <button className="ghost small" onClick={onClearAttempts}>
                   Clear
                 </button>
@@ -377,6 +378,31 @@ function JsonEditor({ drill, onApply }: { drill: Drill; onApply: (d: Drill) => v
         </p>
       ))}
     </details>
+  );
+}
+
+/** Downloads are blocked inside some embedded viewers, so every export also offers Copy. */
+export async function copyJson(data: unknown): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function CopyButton({ data, label }: { data: () => unknown; label: string }) {
+  const [state, setState] = useState<'idle' | 'ok' | 'fail'>('idle');
+  return (
+    <button
+      className="ghost small"
+      onClick={async () => {
+        setState((await copyJson(data())) ? 'ok' : 'fail');
+        setTimeout(() => setState('idle'), 1800);
+      }}
+    >
+      {state === 'ok' ? 'Copied' : state === 'fail' ? 'Copy blocked' : label}
+    </button>
   );
 }
 
