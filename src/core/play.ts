@@ -188,7 +188,7 @@ export function missing(p: Play): string[] {
     if (!v.good.trim() || !v.close.trim() || !v.wrong.trim()) out.push(`Step 4: write all three feedback lines for "${n}".`);
   });
   if (!p.title.trim()) out.push('Step 5: give the play a name.');
-  if (!p.setup.trim()) out.push('Step 5: write what the child is told first.');
+  if (!p.setup.trim()) out.push('Step 5: write what the kid is told first.');
   if (!p.prompt.trim()) out.push('Step 5: write the question.');
   return out;
 }

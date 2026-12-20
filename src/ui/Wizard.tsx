@@ -290,7 +290,7 @@ export function Wizard({
     say(`Added ${name}. Drag them into place.`);
   };
   const removePlayer = (id: string) => {
-    if (id === p.role) return say(`${id} is the child's player. Make someone else the child first.`, true);
+    if (id === p.role) return say(`${id} is the kid's player. Tap another one of our players and pick "Kid plays as" first.`, true);
     const strip = (m: Moment): Moment => {
       const pos = { ...m.pos };
       const at = pos[id];
@@ -309,8 +309,15 @@ export function Wizard({
   };
   const renamePlayer = (from: string, to: string) => {
     const name = to.trim().toUpperCase().slice(0, 3);
-    if (!name || name === from) return;
-    if (ids.includes(name)) return say(`${name} is already on the ice.`, true);
+    if (!name) {
+      say('A label needs at least one letter or number.', true);
+      return false;
+    }
+    if (name === from) return true;
+    if (ids.includes(name)) {
+      say(`${name} is already on the ice.`, true);
+      return false;
+    }
     const ren = (m: Moment): Moment => {
       const pos: Record<string, XY> = {};
       for (const [k, v] of Object.entries(m.pos)) pos[k === from ? name : k] = v;
@@ -325,6 +332,7 @@ export function Wizard({
       versions: p.versions.map((v) => ({ ...v, moment: ren(v.moment) })),
     });
     setSel(name);
+    return true;
   };
 
   const setStartPuck = (pk: Moment['puck']) => {
@@ -401,10 +409,10 @@ export function Wizard({
   const role = p.role;
   const head: Record<Step, [string, string]> = {
     1: ['Who is on the ice?', 'Add the players you need and drag them to where the play starts. Add the puck, then drag it to a spot or drop it on a player to give it to them.'],
-    2: ['What happens before the freeze?', 'Drag players to where they skate next. Add a move for each step. Stop just before the moment the child has to read.'],
-    3: ['What could happen next?', 'Make one version for each thing that can happen, for example who gets the puck. The child sees one version each rep.'],
-    4: [`Where should ${role} skate?`, `In each version, tap the spot where ${role} should go. Then write what the child hears.`],
-    5: ['Name it and try it', 'Give it a name, check the words the child hears, then play it.'],
+    2: ['What happens before the freeze?', 'Drag players to where they skate next. Add a move for each step. Stop just before the moment the kid has to decide.'],
+    3: ['What could happen next?', 'Make one version for each thing that can happen, for example who gets the puck. The kid sees one version each rep.'],
+    4: [`Where should ${role} skate?`, `In each version, tap the spot where ${role} should go. Then write what the kid hears.`],
+    5: ['Name it and try it', 'Give it a name, check the words the kid hears, then play it.'],
   };
 
   return (
@@ -547,7 +555,7 @@ export function Wizard({
                 {ids.map((id) => (
                   <button key={id} className={`pchip ${p.home.includes(id) ? 'home' : 'away'}${sel === id ? ' sel' : ''}`} onClick={() => setSel(id)}>
                     {id}
-                    {id === p.role && <span className="you">child</span>}
+                    {id === p.role && <span className="you">kid</span>}
                   </button>
                 ))}
               </div>
@@ -576,26 +584,8 @@ export function Wizard({
                   </button>
                 )}
               </div>
-              {sel && ids.includes(sel) && (
-                <div className="selbox">
-                  <label className="field">
-                    <span>Label (position or number)</span>
-                    <input key={sel} defaultValue={sel} maxLength={3} onBlur={(e) => renamePlayer(sel, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-                  </label>
-                  <div className="row tight wrap">
-                    {sel !== p.role && p.home.includes(sel) && (
-                      <button className="ghost small" onClick={() => hist.commit({ ...p, role: sel })}>
-                        Make {sel} the child
-                      </button>
-                    )}
-                    <button className="ghost small" onClick={() => removePlayer(sel)}>
-                      Remove {sel}
-                    </button>
-                  </div>
-                </div>
-              )}
               <p className="muted small">
-                The ringed player is the child. Our team is circles, theirs is squares. Tap a player to rename or remove them.
+                The player with the ring and the "kid" tag is the one your kid plays as. At the freeze, the kid decides where that player skates. Our team is circles, theirs is squares.
               </p>
             </>
           )}
@@ -615,7 +605,7 @@ export function Wizard({
                 <span>Name this version (only you see it)</span>
                 <input value={version.name} onChange={(e) => patchVersion({ name: e.target.value }, `name-${vi}`)} placeholder="We get the puck" />
               </label>
-              <p className="small">Drag players and the puck to show what happens in this version. Then the play freezes and the child answers.</p>
+              <p className="small">Drag players and the puck to show what happens in this version. Then the play freezes and the kid answers.</p>
               <div className="row tight wrap">
                 <button className="ghost small" onClick={() => addVersion(version)}>
                   Copy this version
@@ -666,7 +656,7 @@ export function Wizard({
                 <input value={p.title} onChange={(e) => hist.commit({ ...p, title: e.target.value }, 'title')} placeholder="Corner battle" />
               </label>
               <label className="field">
-                <span>What the child is told first</span>
+                <span>What the kid is told first</span>
                 <input value={p.setup} onChange={(e) => hist.commit({ ...p, setup: e.target.value }, 'setup')} placeholder={`You are the ${role}. Watch who wins the puck.`} />
               </label>
               <label className="field">
@@ -701,6 +691,37 @@ export function Wizard({
               </div>
             </>
           )}
+
+          {step <= 3 && (sel && ids.includes(sel) ? (
+            <div className="selbox">
+              <strong>{sel}{sel === p.role ? " (the kid's player)" : p.home.includes(sel) ? ' (our team)' : ' (their team)'}</strong>
+              <label className="field">
+                <span>Label: a position or number, up to 3 characters</span>
+                <input
+                  key={sel}
+                  defaultValue={sel}
+                  maxLength={3}
+                  onBlur={(e) => {
+                    if (!renamePlayer(sel, e.target.value)) e.target.value = sel;
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                />
+              </label>
+              <div className="row tight wrap">
+                {sel !== p.role && p.home.includes(sel) && (
+                  <button className="ghost small" onClick={() => hist.commit({ ...p, role: sel })}>
+                    Kid plays as {sel}
+                  </button>
+                )}
+                <button className="ghost small danger" onClick={() => removePlayer(sel)}>
+                  Delete {sel}
+                </button>
+              </div>
+              {step > 1 && <p className="muted small">Delete takes {sel} off the ice in every move and version.</p>}
+            </div>
+          ) : (
+            <p className="muted small">Tap a player to change their label or delete them.</p>
+          ))}
 
           <div className="wiz-nav">
             <button className="ghost" disabled={step === 1} onClick={() => goStep((step - 1) as Step)}>

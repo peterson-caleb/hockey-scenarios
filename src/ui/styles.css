@@ -232,3 +232,4 @@ tr.clickable:hover { background: #f2f7fa; }
 }
 .wiz-left > .row > .secondary { flex: 0 0 auto; }
 .strip { padding: 2px 2px 6px; }
+.ghost.danger { color: var(--red); border-color: #e8c4c0; }
