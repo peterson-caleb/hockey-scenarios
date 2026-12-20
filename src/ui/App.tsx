@@ -6,12 +6,19 @@ import { parseDrillText, type Issue } from '../core/validate';
 import { Bench, CopyButton, download } from './Bench';
 import { Editor, loadLibrary } from './Editor';
 import { Player } from './Player';
+import { Wizard } from './Wizard';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 
 
 export function App() {
   const [drill, setDrill] = useState<Drill>(SAMPLE);
-  const [mode, setMode] = useState<'player' | 'build' | 'bench'>('player');
+  const [mode, setMode] = useState<'player' | 'build' | 'advanced' | 'bench'>('player');
+  const [nonce, setNonce] = useState(0);
+  const playNow = (d: Drill) => {
+    setDrill(d);
+    setNonce((n) => n + 1);
+    setMode('player');
+  };
   const [library, setLibrary] = useState<Drill[]>(loadLibrary);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [showSettings, setShowSettings] = useState(false);
@@ -36,14 +43,14 @@ export function App() {
     <div className={`app mode-${mode}`}>
       <header className="topbar">
         <div className="brand">
-          <span className="title">{mode === 'build' ? 'Drill builder' : drill.title}</span>
-          {mode !== 'build' && <span className="rev">r{drill.revision}</span>}
+          <span className="title">{mode === 'build' ? 'Build a play' : mode === 'advanced' ? 'Advanced editor' : drill.title}</span>
+          {(mode === 'player' || mode === 'bench') && <span className="rev">r{drill.revision}</span>}
         </div>
         <nav className="tabs" aria-label="Mode">
           <button className={mode === 'player' ? 'on' : ''} onClick={() => setMode('player')}>
             Player
           </button>
-          <button className={mode === 'build' ? 'on' : ''} onClick={() => setMode('build')}>
+          <button className={mode === 'build' || mode === 'advanced' ? 'on' : ''} onClick={() => setMode('build')}>
             Build
           </button>
           <button className={mode === 'bench' ? 'on' : ''} onClick={() => setMode('bench')}>
@@ -175,18 +182,31 @@ export function App() {
 
       <main>
         {mode === 'player' ? (
-          <Player key={`${drill.id}-${drill.revision}`} drill={drill} settings={settings} onAttempt={(a) => setAttempts((x) => [...x, a])} />
+          <Player key={`${drill.id}-${drill.revision}-${nonce}`} drill={drill} settings={settings} onAttempt={(a) => setAttempts((x) => [...x, a])} />
         ) : mode === 'build' ? (
-          <Editor
-            sample={SAMPLE}
-            current={drill}
+          <Wizard
             library={library}
             onLibrary={setLibrary}
-            onPlay={(d) => {
-              setDrill(d);
-              setMode('player');
+            onPlay={playNow}
+            onAdvanced={(d) => {
+              try {
+                localStorage.setItem('hst.draft.v1', JSON.stringify(d));
+              } catch {
+                /* the editor opens its last draft instead */
+              }
+              setMode('advanced');
             }}
           />
+        ) : mode === 'advanced' ? (
+          <>
+            <div className="adv-bar">
+              <button className="ghost small" onClick={() => setMode('build')}>
+                Back to the simple builder
+              </button>
+              <span className="muted small">Changes here do not flow back to the simple builder.</span>
+            </div>
+            <Editor sample={SAMPLE} current={drill} library={library} onLibrary={setLibrary} onPlay={playNow} />
+          </>
         ) : (
           <Bench drill={drill} onApply={setDrill} attempts={attempts} onClearAttempts={() => setAttempts([])} />
         )}

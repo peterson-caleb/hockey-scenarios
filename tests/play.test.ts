@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { gradeMove, inArea } from '../src/core/grade';
+import { autoDuration, cloneMoment, compilePlay, cueFor, missing, newPlay, type Play } from '../src/core/play';
+import { validateDrill } from '../src/core/validate';
+
+/** The corner battle, built the way a coach would in the guided builder. */
+function cornerPlay(): Play {
+  const p = newPlay('test-corner');
+  p.home = ['G', 'D', 'C'];
+  p.away = ['F1', 'F2'];
+  p.moments[0] = { pos: { G: [42.5, 13], D: [62, 19], C: [51, 40], F1: [72, 27], F2: [44, 42] }, puck: { xy: [68, 9] }, durMs: null };
+  const m2 = cloneMoment(p.moments[0]);
+  m2.pos = { G: [42.5, 13], D: [72, 14], C: [56, 32], F1: [77, 19], F2: [49, 35] };
+  m2.puck = { xy: [75, 16] };
+  p.moments.push(m2);
+  const a = cloneMoment(m2);
+  a.pos = { ...a.pos, D: [74, 19], F1: [78, 13], F2: [46, 36] };
+  a.puck = { holder: 'D' };
+  const b = cloneMoment(m2);
+  b.pos = { ...b.pos, D: [77, 13], F1: [71, 18], F2: [46, 27] };
+  b.puck = { holder: 'F1' };
+  p.versions = [
+    { key: 'a', name: 'We win', moment: a, answer: [64, 41], good: 'Our D has it. Give them a short pass.', close: 'That works.', wrong: 'Our D won it.' },
+    { key: 'b', name: 'They win', moment: b, answer: [45, 21], good: 'They have it. Stay between their player and our net.', close: 'Close.', wrong: 'They won it.' },
+  ];
+  p.title = 'Corner battle';
+  p.setup = 'You are the center. Watch who wins the puck.';
+  return p;
+}
+
+describe('guided builder', () => {
+  it('times moments from the longest move at 12 ft/s', () => {
+    expect(autoDuration({ C: [0, 0] }, { C: [12, 0] })).toBe(1000);
+    expect(autoDuration({ C: [0, 0] }, { C: [3, 0] })).toBe(500); // floor
+    expect(autoDuration({ C: [0, 0] }, { C: [0, 0] })).toBe(1000); // nobody moved
+    expect(autoDuration({ C: [0, 0] }, { C: [80, 0] })).toBe(4000); // cap
+  });
+
+  it('compiles the corner battle into a valid drill that grades the page 8 taps', () => {
+    const p = cornerPlay();
+    expect(missing(p)).toEqual([]);
+    const d = compilePlay(p);
+    expect(validateDrill(d).errors).toEqual([]);
+    expect(d.branches.map((b) => b.id)).toEqual(['we-win', 'they-win']);
+    const g = (i: number, x: number, y: number) => {
+      const r = gradeMove(d, d.branches[i].read, [x, y]);
+      return r.valid ? r.grade : null;
+    };
+    expect([g(0, 64, 41), g(0, 70, 41), g(0, 74, 41), g(0, 75, 41), g(0, 45, 21)]).toEqual([2, 2, 1, 0, 0]);
+    expect([g(1, 64, 41), g(1, 45, 21)]).toEqual([0, 2]);
+    // Contrast plays when the tap lands on the other version's target.
+    expect(inArea(d.branches[1].review.contrast!.ifWithin, [64, 41])).toBe(true);
+  });
+
+  it('picks the new puck carrier as the cue', () => {
+    const p = cornerPlay();
+    expect(cueFor(p, p.versions[0])).toBe('D');
+    expect(cueFor(p, p.versions[1])).toBe('F1');
+  });
+
+  it('lists what is missing in plain words', () => {
+    const p = newPlay('x');
+    expect(missing(p)[0]).toMatch(/Step 2/);
+  });
+});
