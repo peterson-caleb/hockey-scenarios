@@ -11,6 +11,7 @@ import {
   newPlay,
   type Moment,
   type Play,
+  tidyPlay,
   type TargetSize,
   type Version,
 } from '../core/play';
@@ -60,18 +61,19 @@ const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const r1 = (p: XY): XY => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10];
 
 function usePlayHistory(initial: () => Play) {
-  const [h, setH] = useState(() => ({ past: [] as Play[], now: initial(), future: [] as Play[] }));
+  const [h, setH] = useState(() => ({ past: [] as Play[], now: tidyPlay(initial()), future: [] as Play[] }));
   const last = useRef<{ key: string; at: number } | null>(null);
   const commit = (next: Play, key?: string) => {
     const t = Date.now();
+    next = tidyPlay(next);
     const merge = !!key && last.current?.key === key && t - last.current.at < 1500;
     last.current = key ? { key, at: t } : null;
     setH((s) => (merge ? { ...s, now: next } : { past: [...s.past, s.now].slice(-30), now: next, future: [] }));
   };
-  const replace = (next: Play) => setH((s) => ({ ...s, now: next }));
+  const replace = (next: Play) => setH((s) => ({ ...s, now: tidyPlay(next) }));
   const undo = () => setH((s) => (s.past.length ? { past: s.past.slice(0, -1), now: s.past[s.past.length - 1], future: [s.now, ...s.future] } : s));
   const redo = () => setH((s) => (s.future.length ? { past: [...s.past, s.now], now: s.future[0], future: s.future.slice(1) } : s));
-  const reset = (p: Play) => setH({ past: [], now: p, future: [] });
+  const reset = (p: Play) => setH({ past: [], now: tidyPlay(p), future: [] });
   return { play: h.now, canUndo: h.past.length > 0, canRedo: h.future.length > 0, commit, replace, undo, redo, reset };
 }
 
@@ -219,6 +221,10 @@ export function Wizard({
     }
     const g = drag.current;
     if (!g) return;
+    if (g.kind === 'actor' && !ids.includes(g.id)) {
+      drag.current = null;
+      return;
+    }
     if (kind === 'move') {
       if (!insideBoards(drill.rink, pt)) return;
       let next: Moment;
@@ -314,6 +320,7 @@ export function Wizard({
       return false;
     }
     if (name === from) return true;
+    if (drag.current?.kind === 'actor' && drag.current.id === from) drag.current.id = name;
     if (ids.includes(name)) {
       say(`${name} is already on the ice.`, true);
       return false;

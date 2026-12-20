@@ -103,7 +103,29 @@ export function versionId(name: string, i: number) {
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `version-${i + 1}`;
 }
 
-export function compilePlay(p: Play): Drill {
+/** Drop anything on the ice that is not on the roster: stray positions and a puck held by nobody. */
+export function tidyPlay(p: Play): Play {
+  const roster = new Set([...p.home, ...p.away]);
+  let changed = false;
+  const fix = (m: Moment): Moment => {
+    const stray = Object.keys(m.pos).filter((k) => !roster.has(k));
+    const badHolder = !!m.puck?.holder && !roster.has(m.puck.holder);
+    if (!stray.length && !badHolder) return m;
+    changed = true;
+    const pos = { ...m.pos };
+    for (const k of stray) delete pos[k];
+    return { ...m, pos, puck: badHolder ? null : m.puck };
+  };
+  const moments = p.moments.map(fix);
+  const versions = p.versions.map((v) => {
+    const m = fix(v.moment);
+    return m === v.moment ? v : { ...v, moment: m };
+  });
+  return changed ? { ...p, moments, versions } : p;
+}
+
+export function compilePlay(input: Play): Drill {
+  const p = tidyPlay(input);
   const shared: Frame[] = [];
   let t = 0;
   p.moments.forEach((m, i) => {

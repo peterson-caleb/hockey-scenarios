@@ -125,6 +125,7 @@ export function Rink(p: RinkProps) {
       onPointerDown={handler('down')}
       onPointerMove={handler('move')}
       onPointerUp={handler('up')}
+      onPointerCancel={handler('up')}
       onKeyDown={p.onKey}
     >
       <defs>

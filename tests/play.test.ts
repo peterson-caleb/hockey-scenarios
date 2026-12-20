@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gradeMove, inArea } from '../src/core/grade';
-import { autoDuration, cloneMoment, compilePlay, cueFor, missing, newPlay, type Play } from '../src/core/play';
+import { autoDuration, cloneMoment, compilePlay, cueFor, missing, newPlay, tidyPlay, type Play } from '../src/core/play';
 import { validateDrill } from '../src/core/validate';
 
 /** The corner battle, built the way a coach would in the guided builder. */
@@ -61,5 +61,25 @@ describe('guided builder', () => {
   it('lists what is missing in plain words', () => {
     const p = newPlay('x');
     expect(missing(p)[0]).toMatch(/Step 2/);
+  });
+});
+
+describe('tidyPlay', () => {
+  it('removes players on the ice that are not on the roster', () => {
+    const p = newPlay('t');
+    p.home.push('D1');
+    p.moments[0].pos.D1 = [30, 40];
+    p.moments[0].pos.D = [26, 33]; // orphan left behind by a rename
+    p.moments[0].puck = { holder: 'D' };
+    p.moments.push({ pos: { ...p.moments[0].pos }, puck: null, durMs: null });
+    const t = tidyPlay(p);
+    expect(t.moments.every((m) => !('D' in m.pos))).toBe(true);
+    expect(t.moments[0].puck).toBeNull();
+    expect(t.moments[0].pos.D1).toEqual([30, 40]);
+    expect(Object.keys(compilePlay(p).shared[0].xy).sort()).toEqual(['C', 'D1', 'G']);
+  });
+  it('returns the same object when nothing is stray', () => {
+    const p = newPlay('t');
+    expect(tidyPlay(p)).toBe(p);
   });
 });
