@@ -1,0 +1,151 @@
+import { useRef, useState } from 'react';
+import sample from '../drills/corner-read.json';
+import type { Attempt } from '../core/session';
+import type { Drill } from '../core/types';
+import { parseDrillText, type Issue } from '../core/validate';
+import { Bench, download } from './Bench';
+import { Player } from './Player';
+import { DEFAULT_SETTINGS, type Settings } from './settings';
+
+const SAMPLE = sample as unknown as Drill;
+
+export function App() {
+  const [drill, setDrill] = useState<Drill>(SAMPLE);
+  const [mode, setMode] = useState<'player' | 'bench'>('player');
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [showSettings, setShowSettings] = useState(false);
+  const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const [importIssues, setImportIssues] = useState<{ name: string; imported: boolean; errors: Issue[] } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setSettings((s) => ({ ...s, [k]: v }));
+
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    const text = await f.text();
+    const r = parseDrillText(text, f.size);
+    if (r.drill) {
+      setDrill(r.drill);
+      setImportIssues(r.result.warnings.length ? { name: f.name, imported: true, errors: r.result.warnings } : null);
+    } else setImportIssues({ name: f.name, imported: false, errors: r.result.errors });
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  return (
+    <div className={`app mode-${mode}`}>
+      <header className="topbar">
+        <div className="brand">
+          <span className="title">{drill.title}</span>
+          <span className="rev">r{drill.revision}</span>
+        </div>
+        <nav className="tabs" aria-label="Mode">
+          <button className={mode === 'player' ? 'on' : ''} onClick={() => setMode('player')}>
+            Player
+          </button>
+          <button className={mode === 'bench' ? 'on' : ''} onClick={() => setMode('bench')}>
+            Bench
+          </button>
+        </nav>
+        <button className="gear" onClick={() => setShowSettings((v) => !v)} aria-expanded={showSettings} aria-label="Coach settings" title="Coach settings">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" strokeWidth="2" />
+            <circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" strokeWidth="2" />
+          </svg>
+        </button>
+      </header>
+
+      {showSettings && (
+        <div className="settings">
+          <label>
+            Outcome order
+            <select value={settings.selection} onChange={(e) => set('selection', e.target.value as Settings['selection'])}>
+              <option value="shuffled">Shuffled rounds (spec default)</option>
+              <option value="balanced">Balanced blocks of 6 (trial option)</option>
+              <option value="weighted">Weighted random</option>
+              <option value="fixed">Fixed preview</option>
+            </select>
+          </label>
+          {settings.selection === 'fixed' && (
+            <label>
+              Outcome
+              <select value={settings.fixedBranch} onChange={(e) => set('fixedBranch', e.target.value)}>
+                {drill.branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Mirror
+            <select value={settings.mirror} onChange={(e) => set('mirror', e.target.value as Settings['mirror'])} disabled={!drill.mirrorAllowed}>
+              <option value="off">Off</option>
+              <option value="on">Always</option>
+              <option value="random">Random each rep</option>
+            </select>
+          </label>
+          <label>
+            Speed
+            <select value={settings.rate} onChange={(e) => set('rate', Number(e.target.value) as Settings['rate'])}>
+              <option value={0.5}>0.5x</option>
+              <option value={1}>1x</option>
+              <option value={1.5}>1.5x</option>
+            </select>
+          </label>
+          <label>
+            Reps per set
+            <input type="number" min={1} max={20} value={settings.setLength} onChange={(e) => set('setLength', Math.max(1, Number(e.target.value) || 1))} />
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={settings.groupMode} onChange={(e) => set('groupMode', e.target.checked)} /> Group: hide result until Reveal
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={settings.previewZones} onChange={(e) => set('previewZones', e.target.checked)} /> Preview: show zones before Check
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={settings.autoSpeak} onChange={(e) => set('autoSpeak', e.target.checked)} /> Read prompts aloud
+          </label>
+          <div className="file-actions">
+            <button className="secondary small" onClick={() => fileRef.current?.click()}>
+              Import drill
+            </button>
+            <button className="secondary small" onClick={() => download(`${drill.id}-r${drill.revision}.json`, drill)}>
+              Export drill
+            </button>
+            <button className="ghost small" onClick={() => setDrill(SAMPLE)}>
+              Reset to sample
+            </button>
+            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+          </div>
+          {settings.selection === 'shuffled' && drill.branches.filter((b) => b.weight > 0).length === 2 && (
+            <p className="warn small">With two outcomes, the spec default alternates every rep (ABAB). A child can predict the outcome without reading the play.</p>
+          )}
+        </div>
+      )}
+
+      {importIssues && (
+        <div className="import-issues">
+          <strong>{importIssues.name}</strong>: {importIssues.imported ? 'imported with warnings.' : 'not imported. The current drill is unchanged.'}
+          {importIssues.errors.map((e, i) => (
+            <p key={i} className="small">
+              <span className="mono">{e.path}</span> {e.message}
+            </p>
+          ))}
+          <button className="ghost small" onClick={() => setImportIssues(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <main>
+        {mode === 'player' ? (
+          <Player drill={drill} settings={settings} onAttempt={(a) => setAttempts((x) => [...x, a])} />
+        ) : (
+          <Bench drill={drill} onApply={setDrill} attempts={attempts} onClearAttempts={() => setAttempts([])} />
+        )}
+      </main>
+    </div>
+  );
+}

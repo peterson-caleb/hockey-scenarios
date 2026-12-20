@@ -1,0 +1,371 @@
+{
+  "schemaVersion": 1,
+  "id": "corner-read",
+  "revision": 1,
+  "title": "Corner battle",
+  "objective": "Identify possession before choosing support or coverage.",
+  "role": "C",
+  "rink": {
+    "view": "half",
+    "widthFt": 85,
+    "lengthFt": 100,
+    "defend": "top"
+  },
+  "teams": {
+    "home": [
+      "G",
+      "D",
+      "C"
+    ],
+    "away": [
+      "F1",
+      "F2"
+    ]
+  },
+  "setup": "You are the center. Watch who wins the puck.",
+  "mirrorAllowed": true,
+  "speed": 1,
+  "timerMs": null,
+  "shared": [
+    {
+      "ms": 0,
+      "xy": {
+        "D": [
+          62,
+          19
+        ],
+        "F1": [
+          72,
+          27
+        ],
+        "F2": [
+          44,
+          42
+        ],
+        "C": [
+          51,
+          40
+        ],
+        "G": [
+          42.5,
+          13
+        ]
+      },
+      "puck": {
+        "xy": [
+          68,
+          9
+        ]
+      }
+    },
+    {
+      "ms": 1400,
+      "xy": {
+        "D": [
+          72,
+          14
+        ],
+        "F1": [
+          77,
+          19
+        ],
+        "F2": [
+          49,
+          35
+        ],
+        "C": [
+          56,
+          32
+        ],
+        "G": [
+          42.5,
+          13
+        ]
+      },
+      "puck": {
+        "xy": [
+          75,
+          16
+        ]
+      }
+    }
+  ],
+  "branches": [
+    {
+      "id": "win",
+      "weight": 1,
+      "frames": [
+        {
+          "ms": 2400,
+          "xy": {
+            "D": [
+              74,
+              19
+            ],
+            "F1": [
+              78,
+              13
+            ],
+            "F2": [
+              46,
+              36
+            ],
+            "C": [
+              56,
+              32
+            ],
+            "G": [
+              42.5,
+              13
+            ]
+          },
+          "puck": {
+            "holder": "D"
+          }
+        }
+      ],
+      "read": {
+        "ms": 2400,
+        "cue": "D",
+        "type": "move",
+        "prompt": "Where do you skate next?",
+        "zones": [
+          {
+            "id": "best",
+            "center": [
+              64,
+              41
+            ],
+            "r": 6,
+            "grade": 2,
+            "text": "Our D has it. Give them a short pass."
+          },
+          {
+            "id": "near",
+            "center": [
+              64,
+              41
+            ],
+            "r": 10,
+            "grade": 1,
+            "text": "That works. Can you see our D\u2019s stick?"
+          }
+        ],
+        "fallback": {
+          "grade": 0,
+          "text": "Our D won it. Find a short passing lane."
+        }
+      },
+      "review": {
+        "model": [
+          {
+            "ms": 3600,
+            "xy": {
+              "D": [
+                74,
+                22
+              ],
+              "F1": [
+                78,
+                18
+              ],
+              "F2": [
+                48,
+                38
+              ],
+              "C": [
+                64,
+                41
+              ],
+              "G": [
+                42.5,
+                13
+              ]
+            },
+            "puck": {
+              "holder": "D"
+            }
+          }
+        ],
+        "contrast": {
+          "ifWithin": {
+            "center": [
+              45,
+              21
+            ],
+            "r": 10
+          },
+          "frames": [
+            {
+              "ms": 3600,
+              "xy": {
+                "D": [
+                  74,
+                  22
+                ],
+                "F1": [
+                  78,
+                  18
+                ],
+                "F2": [
+                  48,
+                  38
+                ],
+                "C": [
+                  45,
+                  21
+                ],
+                "G": [
+                  42.5,
+                  13
+                ]
+              },
+              "puck": {
+                "holder": "D"
+              },
+              "caption": "The short outlet is empty."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "loss",
+      "weight": 1,
+      "frames": [
+        {
+          "ms": 2400,
+          "xy": {
+            "D": [
+              77,
+              13
+            ],
+            "F1": [
+              71,
+              18
+            ],
+            "F2": [
+              46,
+              27
+            ],
+            "C": [
+              56,
+              32
+            ],
+            "G": [
+              42.5,
+              13
+            ]
+          },
+          "puck": {
+            "holder": "F1"
+          }
+        }
+      ],
+      "read": {
+        "ms": 2400,
+        "cue": "F1",
+        "type": "move",
+        "prompt": "Where do you skate next?",
+        "zones": [
+          {
+            "id": "best",
+            "center": [
+              45,
+              21
+            ],
+            "r": 6,
+            "grade": 2,
+            "text": "They have it. Stay between their player and our net."
+          },
+          {
+            "id": "near",
+            "center": [
+              45,
+              21
+            ],
+            "r": 10,
+            "grade": 1,
+            "text": "Close the gap on the net side."
+          }
+        ],
+        "fallback": {
+          "grade": 0,
+          "text": "They won it. Protect the middle first."
+        }
+      },
+      "review": {
+        "model": [
+          {
+            "ms": 3600,
+            "xy": {
+              "D": [
+                74,
+                16
+              ],
+              "F1": [
+                68,
+                19
+              ],
+              "F2": [
+                46,
+                26
+              ],
+              "C": [
+                45,
+                21
+              ],
+              "G": [
+                42.5,
+                13
+              ]
+            },
+            "puck": {
+              "holder": "F1"
+            }
+          }
+        ],
+        "contrast": {
+          "ifWithin": {
+            "center": [
+              64,
+              41
+            ],
+            "r": 10
+          },
+          "frames": [
+            {
+              "ms": 3600,
+              "xy": {
+                "D": [
+                  74,
+                  16
+                ],
+                "F1": [
+                  68,
+                  19
+                ],
+                "F2": [
+                  46,
+                  26
+                ],
+                "C": [
+                  64,
+                  41
+                ],
+                "G": [
+                  42.5,
+                  13
+                ]
+              },
+              "puck": {
+                "holder": "F1"
+              },
+              "caption": "Their player is alone in front."
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
