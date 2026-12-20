@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useId, useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { boardsPath, markings, NHL } from '../core/rink';
 import type { PuckSample } from '../core/timeline';
 import type { Area, Drill, XY, Zone } from '../core/types';
@@ -19,6 +19,7 @@ export interface ZoneDraw {
   zone: Zone | (Area & { grade: number; id: string });
   color?: string;
   label?: string;
+  selected?: boolean;
 }
 
 export interface RinkProps {
@@ -37,6 +38,10 @@ export interface RinkProps {
   onPointer?: (kind: 'down' | 'move' | 'up', p: XY) => void;
   onKey?: (e: KeyboardEvent<SVGSVGElement>) => void;
   ariaLabel?: string;
+  /** Editor drawing under the players (routes, earlier positions). */
+  underlay?: ReactNode;
+  /** Editor drawing over everything (live stroke). */
+  overlay?: ReactNode;
 }
 
 const ACTOR_R = 2.6;
@@ -70,10 +75,10 @@ function Arrow({ from, to }: { from: XY; to: XY }) {
   );
 }
 
-function AreaShape({ a, fill, stroke, dash }: { a: Area; fill: string; stroke: string; dash?: string }) {
+function AreaShape({ a, fill, stroke, dash, w = 0.35 }: { a: Area; fill: string; stroke: string; dash?: string; w?: number }) {
   if ('center' in a)
-    return <circle cx={a.center[0]} cy={a.center[1]} r={a.r} fill={fill} stroke={stroke} strokeWidth={0.35} strokeDasharray={dash} />;
-  return <polygon points={a.polygon.map((p) => p.join(',')).join(' ')} fill={fill} stroke={stroke} strokeWidth={0.35} strokeDasharray={dash} />;
+    return <circle cx={a.center[0]} cy={a.center[1]} r={a.r} fill={fill} stroke={stroke} strokeWidth={w} strokeDasharray={dash} />;
+  return <polygon points={a.polygon.map((p) => p.join(',')).join(' ')} fill={fill} stroke={stroke} strokeWidth={w} strokeDasharray={dash} />;
 }
 
 export function Rink(p: RinkProps) {
@@ -177,6 +182,7 @@ export function Rink(p: RinkProps) {
               fill={g === 2 ? `${c}38` : g === 1 ? `${c}14` : 'none'}
               stroke={c}
               dash={g === 2 ? undefined : '1.2 0.9'}
+              w={z.selected ? 0.8 : 0.35}
             />
             {z.label && 'center' in z.zone && (
               <text x={z.zone.center[0]} y={z.zone.center[1] + z.zone.r + 3} className="zone-label" fill={c}>
@@ -186,6 +192,8 @@ export function Rink(p: RinkProps) {
           </g>
         );
       })}
+
+      {p.underlay}
 
       {p.arrow && <Arrow from={p.arrow[0]} to={p.arrow[1]} />}
 
@@ -232,6 +240,8 @@ export function Rink(p: RinkProps) {
           <circle cx={p.probe[0]} cy={p.probe[1]} r={0.7} fill={COLORS.amber} stroke="#000" strokeWidth={0.2} />
         </g>
       )}
+
+      {p.overlay}
 
       {p.caption && (
         <g pointerEvents="none">

@@ -4,6 +4,7 @@ import type { Attempt } from '../core/session';
 import type { Drill } from '../core/types';
 import { parseDrillText, type Issue } from '../core/validate';
 import { Bench, CopyButton, download } from './Bench';
+import { Editor, loadLibrary } from './Editor';
 import { Player } from './Player';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
 
@@ -11,7 +12,8 @@ const SAMPLE = sample as unknown as Drill;
 
 export function App() {
   const [drill, setDrill] = useState<Drill>(SAMPLE);
-  const [mode, setMode] = useState<'player' | 'bench'>('player');
+  const [mode, setMode] = useState<'player' | 'build' | 'bench'>('player');
+  const [library, setLibrary] = useState<Drill[]>(loadLibrary);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [showSettings, setShowSettings] = useState(false);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
@@ -35,12 +37,15 @@ export function App() {
     <div className={`app mode-${mode}`}>
       <header className="topbar">
         <div className="brand">
-          <span className="title">{drill.title}</span>
-          <span className="rev">r{drill.revision}</span>
+          <span className="title">{mode === 'build' ? 'Drill builder' : drill.title}</span>
+          {mode !== 'build' && <span className="rev">r{drill.revision}</span>}
         </div>
         <nav className="tabs" aria-label="Mode">
           <button className={mode === 'player' ? 'on' : ''} onClick={() => setMode('player')}>
             Player
+          </button>
+          <button className={mode === 'build' ? 'on' : ''} onClick={() => setMode('build')}>
+            Build
           </button>
           <button className={mode === 'bench' ? 'on' : ''} onClick={() => setMode('bench')}>
             Bench
@@ -57,6 +62,23 @@ export function App() {
 
       {showSettings && (
         <div className="settings">
+          <label>
+            Drill
+            <select
+              value={library.findIndex((x) => x.id === drill.id && x.revision === drill.revision)}
+              onChange={(e) => {
+                const i = Number(e.target.value);
+                setDrill(i < 0 ? SAMPLE : library[i]);
+              }}
+            >
+              <option value={-1}>Corner battle (sample)</option>
+              {library.map((x, i) => (
+                <option key={`${x.id}-${x.revision}`} value={i}>
+                  {x.title} r{x.revision}
+                </option>
+              ))}
+            </select>
+          </label>
           <label>
             Outcome order
             <select value={settings.selection} onChange={(e) => set('selection', e.target.value as Settings['selection'])}>
@@ -143,6 +165,17 @@ export function App() {
       <main>
         {mode === 'player' ? (
           <Player drill={drill} settings={settings} onAttempt={(a) => setAttempts((x) => [...x, a])} />
+        ) : mode === 'build' ? (
+          <Editor
+            sample={SAMPLE}
+            current={drill}
+            library={library}
+            onLibrary={setLibrary}
+            onPlay={(d) => {
+              setDrill(d);
+              setMode('player');
+            }}
+          />
         ) : (
           <Bench drill={drill} onApply={setDrill} attempts={attempts} onClearAttempts={() => setAttempts([])} />
         )}

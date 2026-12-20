@@ -6,7 +6,11 @@ runs the P1 to P5 flow on the corner drill. The test bench forces outcomes,
 scrubs the timeline, probes taps under every outcome and runs the page 8
 reference cases in both orientations.
 
-No editor yet. No storage: session results live in memory only.
+Build mode is the coach editor (spec section 04): place players, set timed
+positions, draw routes, set the puck, split into outcomes, draw answer targets,
+make the review replay and contrast, check, save a numbered revision, export.
+Drafts and saved revisions live in this browser's local storage. Session
+results stay in memory only.
 
 ## Run
 
@@ -21,7 +25,10 @@ No editor yet. No storage: session results live in memory only.
   No React, so the editor, player and tests share one module (spec 11).
 - `src/ui/` React and SVG board, player mode, test bench.
 - `src/drills/corner-read.json` reference revision from the spec, unchanged.
+- `src/core/edit.ts` pure editing operations used by Build mode.
 - `tests/core.test.ts` spec T02 to T05 and T07 checks that run without a browser.
+- `tests/edit.test.ts` editor operations, including the spec 15 milestone:
+  rebuild Corner-Read.json from a blank board and match the reference file.
 
 ## Trial assumptions not fixed by the spec
 
