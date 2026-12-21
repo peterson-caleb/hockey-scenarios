@@ -11,6 +11,7 @@ import {
   removePlayer,
   removeStep,
   rightFrom,
+  playFromRight,
   setStep,
   setView,
   stepTimes,
@@ -145,5 +146,13 @@ describe('coach board', () => {
     expect(last.puck?.holder).toBe('LW');
     expect(last.pos.LW[1]).toBeGreaterThan(125);
     for (const s of [...ex.play, ...ex.right!]) for (const [id, p] of Object.entries(s.pos)) expect(insideBoards(d.rink, p), id).toBe(true);
+  });
+  it('copies the right way into what happened, as its own copy', () => {
+    const ex = EXAMPLE_BOARDS[0];
+    const b = playFromRight(ex);
+    expect(b.play).toEqual(ex.right);
+    expect(b.play).not.toBe(ex.right);
+    b.play[0].pos.C = [1, 1];
+    expect(b.right![0].pos.C).not.toEqual([1, 1]);
   });
 });

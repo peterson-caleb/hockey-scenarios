@@ -601,6 +601,12 @@ export function rightFrom(b: Board, i: number): Board {
   return { ...b, right };
 }
 
+/** What happened becomes a copy of the right way, to edit back into the mistake. The right way stays. */
+export function playFromRight(b: Board): Board {
+  if (!b.right) return b;
+  return { ...b, play: clone(b.right) };
+}
+
 export interface Miss {
   id: string;
   wrong: XY;
