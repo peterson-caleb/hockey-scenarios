@@ -187,6 +187,8 @@ export function Board() {
   const count = effTab === 'compare' ? Math.min(board.play.length, board.right!.length) : steps.length;
   const i = Math.max(0, Math.min(iRaw, count - 1));
   const editable = effTab !== 'compare' && anim === null;
+  // Present is for showing the team: drawing still works, moving and pass handles do not.
+  const moving = editable && tool === 'move' && !present;
 
   const drill = useMemo(() => boardDrill(board), [board]);
   const ids = useMemo(() => board.players.map((p) => p.id), [board.players]);
@@ -288,7 +290,7 @@ export function Board() {
   // ---------- pointer ----------
   const selPos = sel ? actors[sel] : null;
   const handle: XY | null =
-    editable && tool === 'move' && sel && selPos
+    moving && sel && selPos
       ? (() => {
           const a = ((facing[sel] ?? 90) * Math.PI) / 180;
           return [selPos[0] + Math.cos(a) * HANDLE_FT, selPos[1] + Math.sin(a) * HANDLE_FT];
@@ -296,7 +298,7 @@ export function Board() {
       : null;
 
   // The puck's path into this step, with a dot to bend it off the boards.
-  const pline = editable && tool === 'move' ? passLine(shownSteps, i) : null;
+  const pline = moving ? passLine(shownSteps, i) : null;
   const pmid: XY | null = pline ? [(pline.from[0] + pline.to[0]) / 2, (pline.from[1] + pline.to[1]) / 2] : null;
   const bend: XY | null = pline ? pline.via ?? pmid : null;
 
@@ -318,6 +320,7 @@ export function Board() {
         else say('Tap right on a drawing to erase it.');
         return;
       }
+      if (tool === 'move' && present) return;
       if (tool !== 'move') {
         const m: Mark = { id: newId('m'), kind: tool, color, pts: [r1(p)] };
         if (tool === 'x') {
@@ -579,7 +582,7 @@ export function Board() {
       {puck?.holder && actors[puck.holder] && (
         <circle cx={actors[puck.holder]![0]} cy={actors[puck.holder]![1]} r={3.7} fill="none" stroke="#111" strokeWidth={0.4} strokeDasharray="1.2 0.6" />
       )}
-      {sel && selPos && editable && tool === 'move' && <circle cx={selPos[0]} cy={selPos[1]} r={4.3} fill="none" stroke="#e8590c" strokeWidth={0.45} />}
+      {sel && selPos && moving && <circle cx={selPos[0]} cy={selPos[1]} r={4.3} fill="none" stroke="#e8590c" strokeWidth={0.45} />}
     </g>
   );
   const underlay = (
@@ -675,7 +678,7 @@ export function Board() {
         <option value={0.5}>Slow</option>
         <option value={1}>Normal</option>
       </select>
-      {effTab !== 'compare' && (
+      {effTab !== 'compare' && !present && (
         <button className="ghost bd-add" onClick={addStep} disabled={anim !== null}>
           + Step
         </button>
@@ -752,6 +755,7 @@ export function Board() {
           </label>
         )}
         {effTab !== 'compare' &&
+          !present &&
           i > 0 &&
           (() => {
             const auto = Math.round((times[i] - times[i - 1]) / 100) * 100;
