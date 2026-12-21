@@ -426,7 +426,11 @@ export function Board() {
     let td = DROP_FT;
     for (const id of ids) {
       const at = s.pos[id];
-      if (at && dist(at, p) < td) [to, td] = [id, dist(at, p)];
+      if (!at) continue;
+      // Count a drop on the player or on the stick where the puck is drawn.
+      const o = stick([0, 0], id, times[i] ?? 0);
+      const d = Math.min(dist(at, p), dist([at[0] + o[0], at[1] + o[1]], p));
+      if (d < td) [to, td] = [id, d];
     }
     const { puckVia: _, ...fresh } = s;
     if (to) {

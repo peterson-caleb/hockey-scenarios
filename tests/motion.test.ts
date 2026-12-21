@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addStepAfter, boardActors, boardDrill, boardPuck, holdMs, newBoard, passLine, PUCK_FT_PER_S, setStep, snapToBoards, stepTimes, type Step } from '../src/core/board';
+import { addStepAfter, boardActors, boardDrill, boardPuck, carrierOf, puckNote, holdMs, newBoard, passLine, PUCK_FT_PER_S, setStep, snapToBoards, stepTimes, type Step } from '../src/core/board';
 import type { XY } from '../src/core/types';
 
 const two = (edit: (a: Step, b: Step) => [Step, Step]) => {
@@ -92,6 +92,25 @@ describe('board motion', () => {
     expect(64 - at(0.25)[1]).toBeGreaterThan(40 * 0.18);
     expect(64 - at(0.5)[1]).toBeCloseTo(20, 0);
     expect(at(1)).toEqual([42.5, 24]);
+  });
+
+  it('a loose puck left on a skater\'s stick rides with them', () => {
+    // C at (42.5,64) with the puck loose 2 ft away; C skates to (30,100) and the puck is left loose 2 ft from there.
+    const steps = two((a, b) => [
+      { ...a, puck: { xy: [44, 63] } },
+      { ...b, pos: { ...b.pos, C: [30, 100] }, puck: { xy: [31, 98] } },
+    ]);
+    const times = stepTimes(steps);
+    expect(carrierOf(steps[0], steps[1])).toBe('C');
+    expect(passLine(steps, 1)).toBeNull();
+    expect(puckNote(steps, 1, (id) => id)).toBe('C skates it');
+    for (const f of [0.25, 0.5, 0.75]) {
+      const ms = times[1] * f;
+      const c = boardActors(steps, times, ['C'], ms).C;
+      const q = boardPuck(steps, times, ms)!;
+      expect(Math.hypot(q.xy[0] - c[0], q.xy[1] - c[1])).toBeLessThan(2.5);
+    }
+    expect(boardPuck(steps, times, times[1])?.xy).toEqual([31, 98]);
   });
 
   it('a dump lands as the step ends, with the skaters', () => {

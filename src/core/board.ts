@@ -131,6 +131,29 @@ function puckSpot(s: Step): XY | null {
   return s.puck.xy ?? null;
 }
 
+/** The player within PICKUP_FT of a spot, nearest first, or null. */
+function nearestTo(s: Step, xy: XY): string | null {
+  let best: string | null = null;
+  let bd = PICKUP_FT;
+  for (const [id, p] of Object.entries(s.pos)) {
+    const d = dist(p, xy);
+    if (d <= bd) [best, bd] = [id, d];
+  }
+  return best;
+}
+
+/**
+ * A loose puck that starts and ends a step on the same player's stick is
+ * theirs: they skate it. Returns that player, or null.
+ */
+export function carrierOf(prev: Step, s: Step): string | null {
+  const a = prev.puck;
+  const b = s.puck;
+  if (!a?.xy || !b?.xy || s.puckVia) return null;
+  const p = nearestTo(prev, a.xy);
+  return p && p === nearestTo(s, b.xy) ? p : null;
+}
+
 /** True when a skater who ends a step holding a loose puck got there on their own feet. */
 function skatesToIt(prev: Step, s: Step): boolean {
   const a = prev.puck;
@@ -166,7 +189,7 @@ export function passLine(steps: Step[], k: number): PassLine | null {
   const b = s.puck;
   if (!a || !b) return null;
   if (a.holder && a.holder === b.holder) return null;
-  if (skatesToIt(prev, s)) return null;
+  if (skatesToIt(prev, s) || carrierOf(prev, s)) return null;
   const to = puckSpot(s);
   if (!to) return null;
   if (b.holder) {
@@ -191,15 +214,20 @@ export function puckNote(steps: Step[], k: number, label: (id: string) => string
   if (!a) return b.holder ? `${label(b.holder)} has it` : '';
   if (a.holder && a.holder === b.holder) return '';
   if (b.holder && skatesToIt(prev, s)) return `${label(b.holder)} picks it up`;
+  const c = carrierOf(prev, s);
+  if (c) return `${label(c)} skates it`;
   const l = passLine(steps, k);
   if (!l) return '';
   const bank = l.via && !!s.puckVia;
+  const fromId = a.holder ?? (a.xy ? nearestTo(prev, a.xy) : null);
   if (b.holder) {
-    const who = a.holder ? label(a.holder) : 'Loose puck';
+    const who = fromId ? label(fromId) : 'Loose puck';
     return `${who} ${bank ? 'banks it' : 'passes'} to ${label(b.holder)}`;
   }
-  const who = a.holder ? label(a.holder) : 'Puck';
-  return `${who} ${bank ? 'rims it' : a.holder ? 'dumps it' : 'slides'}`;
+  const toId = b.xy ? nearestTo(s, b.xy) : null;
+  const who = fromId ? label(fromId) : 'Loose puck';
+  const verb = bank ? 'rims it' : a.holder ? 'dumps it' : fromId ? 'moves it' : 'slides';
+  return `${who} ${verb}${toId && toId !== fromId ? ` to ${label(toId)}` : ''}`;
 }
 
 /** Puck flight time in ms when the puck changes hands or spots between two steps, else 0. */
@@ -417,6 +445,19 @@ export function boardPuck(
   if (!a) return t >= t1 ? still(steps[k + 1], t) : null;
   if (a.holder && a.holder === b.holder) return still(steps[k + 1], t);
   const span = Math.max(1, t1 - t0);
+  const carrier = carrierOf(steps[k], steps[k + 1]);
+  if (carrier && a.xy && b.xy) {
+    // Skated on a loose puck: it rides the carrier's stick, easing from the start spot to the end spot.
+    const p = on(carrier, t);
+    const s0 = on(carrier, t0);
+    const s1 = on(carrier, t1);
+    if (!p || !s0 || !s1) return still(steps[k + 1], t);
+    const f = Math.min(1, Math.max(0, (t - t0) / span));
+    return {
+      xy: [p[0] + (a.xy[0] - s0[0]) * (1 - f) + (b.xy[0] - s1[0]) * f, p[1] + (a.xy[1] - s0[1]) * (1 - f) + (b.xy[1] - s1[1]) * f],
+      holder: null,
+    };
+  }
   if (!a.holder && a.xy && b.holder && skatesToIt(steps[k], steps[k + 1])) {
     // Pickup: the puck waits for the skater.
     const start = a.xy;
