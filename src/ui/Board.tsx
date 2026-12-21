@@ -696,6 +696,11 @@ export function Board() {
               Show the right way from step {i + 1}
             </button>
           )}
+          {effTab === 'right' && anim === null && (
+            <button className="ghost small bd-rightway" onClick={copyToPlay} title="Replace What happened with a copy of these steps">
+              Copy to What happened
+            </button>
+          )}
         </div>
         {toolbar}
         <div className={`bd-rink${effTab === 'right' ? ' line-right' : ''}`}>
@@ -942,11 +947,6 @@ export function Board() {
             <button className="ghost small danger" onClick={delStep} disabled={!editable || steps.length <= 1}>
               Delete step {i + 1}
             </button>
-            {hasRight && effTab === 'right' ? (
-              <button className="ghost small" onClick={copyToPlay} disabled={anim !== null}>
-                Copy to What happened
-              </button>
-            ) : null}
             {hasRight ? (
               <button className="ghost small danger" onClick={dropRight}>
                 Delete the right way
@@ -955,7 +955,7 @@ export function Board() {
           </div>
           {hasRight && <p className="small muted">The right way is its own line of steps. Compare lines up step 1 with step 1, step 2 with step 2, and so on.</p>}
           {hasRight && effTab === 'right' && (
-            <p className="small muted">Built your play here by mistake? Copy to What happened replaces What happened with these steps. Then change the steps where they went wrong.</p>
+            <p className="small muted">Built your play here by mistake? Copy to What happened, next to the tabs above the rink, replaces What happened with these steps. Then change the steps where they went wrong.</p>
           )}
         </section>
       </aside>
