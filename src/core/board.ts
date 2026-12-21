@@ -111,8 +111,10 @@ export function boardDrill(b: Board): Drill {
 // dump or rim leaves at the start of the step and gets there quickly; a loose
 // puck waits until someone skates to it.
 
-/** Trial assumption for youth passes and dumps, about 27 mph. Not from a standard; tune by eye. */
-export const PUCK_FT_PER_S = 40;
+/** Trial assumption for youth passes and dumps, about 24 mph, matching the live page edit of 21 Dec. Not from a standard; tune by eye. */
+export const PUCK_FT_PER_S = 35;
+/** Shortest step when playing, so small moves still read. From the same live page edit. */
+export const MIN_STEP_MS = 900;
 /** A skater this close to a loose puck picks it up. */
 export const PICKUP_FT = 4;
 
@@ -142,7 +144,13 @@ export function puckFlightMs(prev: Step, s: Step): number {
 export function stepDuration(prev: Step, s: Step): number {
   if (s.durMs != null) return s.durMs;
   const flight = puckFlightMs(prev, s);
-  return Math.max(autoDuration(prev.pos, s.pos), flight ? round100(flight + 300) : 0);
+  return Math.max(MIN_STEP_MS, autoDuration(prev.pos, s.pos), flight ? round100(flight + 300) : 0);
+}
+
+/** How long Play holds on a step before skating on: time to read its callout, or a short beat without one. */
+export function holdMs(s: Step | undefined): number {
+  const c = s?.caption?.trim();
+  return c ? Math.min(4000, Math.max(1200, 500 + c.length * 40)) : 400;
 }
 
 /** Time in ms at which each step is reached when the line plays from the start. */

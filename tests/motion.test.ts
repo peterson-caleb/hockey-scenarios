@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addStepAfter, boardActors, boardPuck, newBoard, PUCK_FT_PER_S, setStep, stepTimes, type Step } from '../src/core/board';
+import { addStepAfter, boardActors, boardPuck, holdMs, newBoard, PUCK_FT_PER_S, setStep, stepTimes, type Step } from '../src/core/board';
 import type { XY } from '../src/core/types';
 
 const two = (edit: (a: Step, b: Step) => [Step, Step]) => {
@@ -14,13 +14,13 @@ describe('board motion', () => {
   it('a pass travels at puck speed, not over the whole step', () => {
     const steps = two((a, b) => [{ ...a, puck: { holder: 'D1' } }, { ...b, puck: { holder: 'D2' } }]);
     const times = stepTimes(steps);
-    // D1 (60,55) to D2 (25,55) is 35 ft: 35 ft / 40 ft/s = 875 ms, plus 300 ms, rounded to 1200 ms.
-    expect(PUCK_FT_PER_S).toBe(40);
-    expect(times[1]).toBe(1200);
-    const mid = boardPuck(steps, times, 437.5);
+    // D1 (60,55) to D2 (25,55) is 35 ft: 35 ft / 35 ft/s = 1000 ms, plus 300 ms = 1300 ms.
+    expect(PUCK_FT_PER_S).toBe(35);
+    expect(times[1]).toBe(1300);
+    const mid = boardPuck(steps, times, 500);
     expect(mid?.holder).toBeNull();
     expect(mid!.xy[0]).toBeCloseTo(42.5, 0);
-    expect(boardPuck(steps, times, 900)?.holder).toBe('D2');
+    expect(boardPuck(steps, times, 1050)?.holder).toBe('D2');
   });
 
   it('a dump gets to its spot early and sits there', () => {
@@ -29,9 +29,9 @@ describe('board motion', () => {
       { ...b, pos: { ...b.pos, D1: [70, 20] }, puck: { xy: [74, 8] } },
     ]);
     const times = stepTimes(steps);
-    // C (42.5,64) to (74,8) is about 64.3 ft: about 1.6 s of flight inside a longer skating step.
-    expect(times[1]).toBeGreaterThan(1700);
-    expect(boardPuck(steps, times, 1700)?.xy).toEqual([74, 8]);
+    // C (42.5,64) to (74,8) is about 64.3 ft: 64.3 / 35 = about 1.84 s of flight inside a longer skating step.
+    expect(times[1]).toBeGreaterThan(1900);
+    expect(boardPuck(steps, times, 1900)?.xy).toEqual([74, 8]);
   });
 
   it('a loose puck waits until the skater reaches it', () => {
@@ -65,6 +65,14 @@ describe('board motion', () => {
       expect(x).toBeLessThanOrEqual(60 + 1e-9);
       lastX = x;
     }
+  });
+
+  it('play holds on each step long enough to read its callout', () => {
+    expect(holdMs({ ...newBoard('t').play[0], caption: '' })).toBe(400);
+    expect(holdMs({ ...newBoard('t').play[0], caption: 'Go' })).toBe(1200);
+    // 40 characters: 500 ms + 40 x 40 ms = 2100 ms.
+    expect(holdMs({ ...newBoard('t').play[0], caption: 'x'.repeat(40) })).toBe(2100);
+    expect(holdMs({ ...newBoard('t').play[0], caption: 'x'.repeat(200) })).toBe(4000);
   });
 
   it('a player who turns back stops at the turn', () => {

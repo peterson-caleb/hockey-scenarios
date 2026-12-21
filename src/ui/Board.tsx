@@ -5,6 +5,7 @@ import {
   boardActors,
   boardDrill,
   boardPuck,
+  holdMs,
   getLine,
   labelsOf,
   lineTrack,
@@ -229,17 +230,28 @@ export function Board() {
     const durs = times.map((tm, k) => (k < times.length - 1 ? Math.max(300, times[k + 1] - tm) : 1));
     let pos = from;
     let last = performance.now();
+    let hold = 0; // ms left to pause on a step reached mid play, so the callout can be read
     setLive(null);
     setSel(null);
     const tick = (now: number) => {
       // rAF time can be a little behind performance.now(), so never step backward.
-      const dt = Math.max(0, Math.min(64, now - last)) * rate;
+      const real = Math.max(0, Math.min(64, now - last));
       last = now;
-      pos += dt / durs[Math.max(0, Math.min(Math.floor(pos), durs.length - 1))];
+      if (hold > 0) {
+        hold -= real;
+        raf.current = requestAnimationFrame(tick);
+        return;
+      }
+      const k = Math.floor(pos);
+      pos += (real * rate) / durs[Math.max(0, Math.min(k, durs.length - 1))];
       if (pos >= target) {
         setAnim(null);
         setI(target);
         return;
+      }
+      if (Math.floor(pos) > k) {
+        pos = Math.floor(pos);
+        hold = holdMs(shownSteps[pos]);
       }
       setAnim(pos);
       raf.current = requestAnimationFrame(tick);
