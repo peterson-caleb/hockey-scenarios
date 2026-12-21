@@ -5,6 +5,7 @@ import type { Drill } from '../core/types';
 import { parseDrillText, type Issue } from '../core/validate';
 import { Bench, CopyButton, download } from './Bench';
 import { Editor, loadLibrary } from './Editor';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Player } from './Player';
 import { Wizard } from './Wizard';
 import { DEFAULT_SETTINGS, type Settings } from './settings';
@@ -14,6 +15,7 @@ export function App() {
   const [drill, setDrill] = useState<Drill>(SAMPLE);
   const [mode, setMode] = useState<'player' | 'build' | 'advanced' | 'bench'>('player');
   const [nonce, setNonce] = useState(0);
+  const [resetKey, setResetKey] = useState(0);
   const playNow = (d: Drill) => {
     setDrill(d);
     setNonce((n) => n + 1);
@@ -188,6 +190,8 @@ export function App() {
       )}
 
       <main>
+        <ErrorBoundary key={mode} onReset={() => setResetKey((k) => k + 1)}>
+        <div key={resetKey} className="main-inner">
         {mode === 'player' ? (
           <Player key={`${drill.id}-${drill.revision}-${nonce}`} drill={drill} settings={settings} onAttempt={(a) => setAttempts((x) => [...x, a])} />
         ) : mode === 'build' ? (
@@ -217,6 +221,8 @@ export function App() {
         ) : (
           <Bench drill={drill} onApply={setDrill} attempts={attempts} onClearAttempts={() => setAttempts([])} />
         )}
+        </div>
+        </ErrorBoundary>
       </main>
     </div>
   );

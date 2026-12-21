@@ -95,8 +95,11 @@ export function Wizard({
   const hist = usePlayHistory(() => store.get<Play>(PLAY_KEY) ?? newPlay(newId()));
   const p = hist.play;
   const [step, setStep] = useState<Step>(p.versions.length ? 4 : p.moments.length > 1 ? 2 : 1);
-  const [mi, setMi] = useState(Math.max(0, p.moments.length - 1)); // moment index in step 2
-  const [vi, setVi] = useState(0); // version index in steps 3 and 4
+  const [miRaw, setMi] = useState(Math.max(0, p.moments.length - 1)); // move index in step 2
+  // Clamp every render: removing a move must never leave the index past the end.
+  const mi = Math.min(miRaw, p.moments.length - 1);
+  const [viRaw, setVi] = useState(0);
+  const vi = Math.min(viRaw, Math.max(0, p.versions.length - 1)); // version index in steps 3 and 4
   const [sel, setSel] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [preview, setPreview] = useState<null | { track: ReturnType<typeof buildTrack> }>(null);
@@ -110,9 +113,9 @@ export function Wizard({
     store.set(PLAY_KEY, p);
   }, [p]);
   useEffect(() => {
-    if (mi > p.moments.length - 1) setMi(p.moments.length - 1);
-    if (vi > Math.max(0, p.versions.length - 1)) setVi(Math.max(0, p.versions.length - 1));
-  }, [p, mi, vi]);
+    if (miRaw > p.moments.length - 1) setMi(p.moments.length - 1);
+    if (viRaw > Math.max(0, p.versions.length - 1)) setVi(Math.max(0, p.versions.length - 1));
+  }, [p, miRaw, viRaw]);
 
   const say = (text: string, bad = false) => {
     setNote({ text, bad });
