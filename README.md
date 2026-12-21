@@ -30,6 +30,7 @@ results stay in memory only.
 - `src/ui/` React and SVG board, player mode, test bench.
 - `src/drills/corner-read.json` reference revision from the spec, unchanged.
 - `src/core/play.ts` the guided builder's play model and its compiler to a drill.
+- `src/core/facing.ts` where players look: set per move, otherwise they face the puck and the carrier faces where they skate.
 - `src/core/edit.ts` pure editing operations used by the advanced editor.
 - `tests/core.test.ts` spec T02 to T05 and T07 checks that run without a browser.
 - `tests/edit.test.ts` editor operations, including the spec 15 milestone:

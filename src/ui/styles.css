@@ -233,3 +233,6 @@ tr.clickable:hover { background: #f2f7fa; }
 .wiz-left > .row > .secondary { flex: 0 0 auto; }
 .strip { padding: 2px 2px 6px; }
 .ghost.danger { color: var(--red); border-color: #e8c4c0; }
+.puckbox, .facebox { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.facebox .ghost { align-self: flex-start; }
+.pchip.small { min-height: 32px; padding: 2px 10px; font-size: 14px; }

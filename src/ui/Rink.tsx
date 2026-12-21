@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { boardsPath, markings, NHL } from '../core/rink';
+import { upIce } from '../core/facing';
 import type { PuckSample } from '../core/timeline';
 import type { Area, Drill, XY, Zone } from '../core/types';
 
@@ -25,6 +26,8 @@ export interface ZoneDraw {
 export interface RinkProps {
   drill: Drill; // already oriented
   actors: Record<string, XY>;
+  /** Degrees per actor; missing players face up ice. */
+  facing?: Record<string, number>;
   puck: PuckSample | null;
   highlight?: string[];
   zones?: ZoneDraw[];
@@ -45,6 +48,9 @@ export interface RinkProps {
 }
 
 const ACTOR_R = 2.6;
+/** Player body: an oval, shoulders wider than front to back, with a nose showing where they look. */
+const BODY_RX = 2.05;
+const BODY_RY = 2.85;
 const PAD = 3;
 
 /** Draw offset for a held puck: toward rink center and toward the far end, mirror-symmetric. */
@@ -214,13 +220,13 @@ export function Rink(p: RinkProps) {
         return (
           <g key={id} transform={`translate(${x} ${y})`} pointerEvents="none">
             {hl && <circle r={ACTOR_R + 2.2} fill="none" stroke={COLORS.amber} strokeWidth={0.9} className="cue-ring" />}
-            {isRole && <circle r={ACTOR_R + 1.1} fill="#fff" stroke={COLORS.teal} strokeWidth={0.8} className={p.pulseRole ? 'role-pulse' : undefined} />}
-            {home.has(id) ? (
-              <circle r={ACTOR_R} fill={fill} />
-            ) : (
-              <rect x={-ACTOR_R} y={-ACTOR_R} width={ACTOR_R * 2} height={ACTOR_R * 2} rx={0.7} fill={fill} />
-            )}
-            {holder === id && <circle r={ACTOR_R + 0.45} fill="none" stroke="#111" strokeWidth={0.35} />}
+            <g transform={`rotate(${(p.facing?.[id] ?? upIce(drill, id)).toFixed(1)})`}>
+              {isRole && <ellipse rx={BODY_RX + 1.1} ry={BODY_RY + 1.1} fill="#fff" stroke={COLORS.teal} strokeWidth={0.8} className={p.pulseRole ? 'role-pulse' : undefined} />}
+              <polygon points={`${BODY_RX - 0.4},-1.1 ${BODY_RX + 7},-3.6 ${BODY_RX + 7},3.6 ${BODY_RX - 0.4},1.1`} fill={fill} opacity={0.16} />
+              <polygon points={`${BODY_RX + 1.5},0 ${BODY_RX - 0.4},-1.5 ${BODY_RX - 0.4},1.5`} fill={fill} />
+              <ellipse rx={BODY_RX} ry={BODY_RY} fill={fill} stroke={home.has(id) ? 'none' : '#fff'} strokeWidth={home.has(id) ? 0 : 0.3} />
+              {holder === id && <ellipse rx={BODY_RX + 0.45} ry={BODY_RY + 0.45} fill="none" stroke="#111" strokeWidth={0.35} />}
+            </g>
             <text className="actor-label" y={0.95}>
               {id}
             </text>

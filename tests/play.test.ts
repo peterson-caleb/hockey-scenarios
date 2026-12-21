@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gradeMove, inArea } from '../src/core/grade';
-import { autoDuration, cloneMoment, compilePlay, cueFor, missing, newPlay, tidyPlay, type Play } from '../src/core/play';
+import { insideBoards } from '../src/core/rink';
+import { autoDuration, cloneMoment, compilePlay, cueFor, missing, lineup5v5, newPlay, tidyPlay, type Play } from '../src/core/play';
 import { validateDrill } from '../src/core/validate';
 
 /** The corner battle, built the way a coach would in the guided builder. */
@@ -81,5 +82,16 @@ describe('tidyPlay', () => {
   it('returns the same object when nothing is stray', () => {
     const p = newPlay('t');
     expect(tidyPlay(p)).toBe(p);
+  });
+});
+
+describe('lineup5v5', () => {
+  it('puts 5 skaters a side plus our goalie inside the boards and keeps the kid on C', () => {
+    const p = lineup5v5(newPlay('t'));
+    expect(p.home).toEqual(['G', 'D1', 'D2', 'LW', 'C', 'RW']);
+    expect(p.away).toHaveLength(5);
+    expect(p.role).toBe('C');
+    const d = compilePlay(p);
+    for (const xy of Object.values(d.shared[0].xy)) expect(insideBoards(d.rink, xy)).toBe(true);
   });
 });

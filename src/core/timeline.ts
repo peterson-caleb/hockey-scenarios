@@ -114,13 +114,13 @@ export interface PuckSample {
 export function samplePuck(
   track: Frame[],
   t: number,
-  offsetFor: (actorPos: XY) => XY = () => [0, 0],
+  offsetFor: (actorPos: XY, id: string, ms: number) => XY = () => [0, 0],
 ): PuckSample | null {
   const keys = track.filter((f) => f.puck && (f.puck.holder || f.puck.xy));
   if (!keys.length) return null;
   const holderPos = (id: string, ms: number): XY => {
     const p = sampleAnchors(anchorsFor(track, id), ms) ?? [0, 0];
-    const o = offsetFor(p);
+    const o = offsetFor(p, id, ms);
     return [p[0] + o[0], p[1] + o[1]];
   };
   const resolve = (f: Frame, ms: number): XY => (f.puck!.holder ? holderPos(f.puck!.holder, ms) : f.puck!.xy!);

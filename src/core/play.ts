@@ -9,6 +9,8 @@ export interface Moment {
   puck: PuckState | null;
   /** Seconds-based override in ms; null = automatic from distance. */
   durMs: number | null;
+  /** Where players look, degrees, only for players the coach turned. Others face the puck. */
+  face?: Record<string, number>;
 }
 
 export interface Version {
@@ -72,12 +74,18 @@ export function newPlay(id: string): Play {
   };
 }
 
-export const cloneMoment = (m: Moment): Moment => ({ pos: JSON.parse(JSON.stringify(m.pos)), puck: m.puck ? { ...m.puck } : null, durMs: null });
+export const cloneMoment = (m: Moment): Moment => ({
+  pos: JSON.parse(JSON.stringify(m.pos)),
+  puck: m.puck ? { ...m.puck } : null,
+  durMs: null,
+  ...(m.face && Object.keys(m.face).length ? { face: { ...m.face } } : {}),
+});
 export const lastShared = (p: Play) => p.moments[p.moments.length - 1];
 
 function frame(ms: number, m: Moment): Frame {
   const f: Frame = { ms, xy: JSON.parse(JSON.stringify(m.pos)) };
   if (m.puck) f.puck = m.puck.holder ? { holder: m.puck.holder } : { xy: [...m.puck.xy!] as XY };
+  if (m.face && Object.keys(m.face).length) f.face = { ...m.face };
   return f;
 }
 
@@ -103,18 +111,35 @@ export function versionId(name: string, i: number) {
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `version-${i + 1}`;
 }
 
+/** Standard 5 on 5 in our zone, us defending the top net. Keeps the kid's player if it is in the lineup. */
+export const LINEUP: { home: Record<string, XY>; away: Record<string, XY> } = {
+  home: { G: [42.5, 13], D1: [60, 55], D2: [25, 55], LW: [18, 70], C: [42.5, 64], RW: [67, 70] },
+  away: { F1: [70, 84], F2: [52, 86], F3: [32, 86], D3: [25, 96], D4: [60, 96] },
+};
+
+export function lineup5v5(p: Play): Play {
+  const home = Object.keys(LINEUP.home);
+  const away = Object.keys(LINEUP.away);
+  const pos = { ...LINEUP.home, ...LINEUP.away };
+  const m: Moment = { pos: JSON.parse(JSON.stringify(pos)), puck: null, durMs: null };
+  return { ...p, home, away, role: home.includes(p.role) ? p.role : 'C', moments: [m], versions: [] };
+}
+
 /** Drop anything on the ice that is not on the roster: stray positions and a puck held by nobody. */
 export function tidyPlay(p: Play): Play {
   const roster = new Set([...p.home, ...p.away]);
   let changed = false;
   const fix = (m: Moment): Moment => {
     const stray = Object.keys(m.pos).filter((k) => !roster.has(k));
+    const strayFace = Object.keys(m.face ?? {}).filter((k) => !roster.has(k));
     const badHolder = !!m.puck?.holder && !roster.has(m.puck.holder);
-    if (!stray.length && !badHolder) return m;
+    if (!stray.length && !strayFace.length && !badHolder) return m;
     changed = true;
     const pos = { ...m.pos };
     for (const k of stray) delete pos[k];
-    return { ...m, pos, puck: badHolder ? null : m.puck };
+    const face = { ...(m.face ?? {}) };
+    for (const k of strayFace) delete face[k];
+    return { ...m, pos, puck: badHolder ? null : m.puck, ...(m.face ? { face } : {}) };
   };
   const moments = p.moments.map(fix);
   const versions = p.versions.map((v) => {
@@ -150,6 +175,10 @@ export function compilePlay(input: Play): Drill {
       const go = start ? Math.max(MIN_MS, round100((dist(start, v.answer) / AUTO_FT_PER_S) * 1000)) : 1000;
       const end = frame(readMs + go, v.moment);
       end.xy[p.role] = [...v.answer] as XY;
+      if (end.face) {
+        delete end.face[p.role];
+        if (!Object.keys(end.face).length) delete end.face;
+      }
       model.push(end);
     }
     const other = p.versions.find((o, j) => j !== i && o.answer);

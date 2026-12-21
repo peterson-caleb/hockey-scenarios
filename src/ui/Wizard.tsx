@@ -12,15 +12,18 @@ import {
   type Moment,
   type Play,
   tidyPlay,
+  lineup5v5,
   type TargetSize,
   type Version,
 } from '../core/play';
 import { newId } from '../core/edit';
 import { insideBoards } from '../core/rink';
+import { EXAMPLE_PLAYS } from '../drills';
 import type { Drill, XY } from '../core/types';
 import { CopyButton } from './Bench';
 import { LIBRARY_KEY } from './Editor';
-import { COLORS, Rink, puckOffset, type ZoneDraw } from './Rink';
+import { COLORS, Rink, type ZoneDraw } from './Rink';
+import { angleTo, facingKeys, puckOffsetFrom, sampleFacing, stickOffset } from '../core/facing';
 import { useClock } from './useClock';
 
 type Step = 1 | 2 | 3 | 4 | 5;
@@ -98,7 +101,7 @@ export function Wizard({
   const [preview, setPreview] = useState<null | { track: ReturnType<typeof buildTrack> }>(null);
   const [showOpen, setShowOpen] = useState(false);
   const clock = useClock(false);
-  const drag = useRef<null | { kind: 'actor'; id: string; moved: boolean } | { kind: 'puck'; moved: boolean; at: XY }>(null);
+  const drag = useRef<null | { kind: 'actor' | 'face'; id: string; moved: boolean } | { kind: 'puck'; moved: boolean; at: XY }>(null);
   const noteTimer = useRef<number | undefined>(undefined);
   const runId = useRef(0);
 
@@ -144,18 +147,40 @@ export function Wizard({
   const t = clock.t;
   const playing = !!preview;
   const shown = playing ? sampleActors(preview!.track, ids, t) : editing?.m.pos ?? lastShared(p).pos;
-  const off = puckOffset(drill);
+  // Facing: while playing, from the preview track; while editing, from this move and the one before it.
+  const facePrev = step === 2 ? editing?.prev ?? null : step >= 3 ? lastShared(p) : null;
+  const staticTrack = useMemo(() => {
+    if (!editing) return [];
+    const now = { ms: 1000, xy: editing.m.pos, puck: editing.m.puck ?? undefined, face: editing.m.face };
+    return facePrev ? [{ ms: 0, xy: facePrev.pos, puck: facePrev.puck ?? undefined, face: facePrev.face }, now] : [now];
+  }, [editing?.m, facePrev]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fkeys = useMemo(() => facingKeys(drill, playing ? preview!.track : staticTrack, ids), [drill, playing, preview, staticTrack]); // eslint-disable-line react-hooks/exhaustive-deps
+  const facing = sampleFacing(fkeys, ids, playing ? t : 1000);
   const puck = (() => {
-    if (playing) return samplePuck(preview!.track, t, off);
+    if (playing) return samplePuck(preview!.track, t, puckOffsetFrom(fkeys, drill));
     const pk = editing?.m.puck;
     if (!pk) return null;
     if (pk.holder && shown[pk.holder]) {
       const a = shown[pk.holder];
-      const o = off(a);
+      const o = stickOffset(facing[pk.holder] ?? 90);
       return { xy: [a[0] + o[0], a[1] + o[1]] as XY, holder: pk.holder };
     }
     return pk.xy ? { xy: pk.xy, holder: null } : null;
   })();
+  // Where the puck was one move earlier, to draw its path (a pass, dump or shot).
+  const prevPuck: XY | null = (() => {
+    if (playing || !facePrev?.puck || step > 3) return null;
+    const pk = facePrev.puck;
+    if (pk.holder) return facePrev.pos[pk.holder] ?? null;
+    return pk.xy ?? null;
+  })();
+  const turnHandle: XY | null =
+    !playing && step <= 3 && sel && shown[sel] && editing?.m.pos[sel]
+      ? (() => {
+          const a = ((facing[sel] ?? 90) * Math.PI) / 180;
+          return [shown[sel][0] + Math.cos(a) * 7, shown[sel][1] + Math.sin(a) * 7] as XY;
+        })()
+      : null;
 
   const answerZones: ZoneDraw[] =
     (step === 4 || step === 5) && version?.answer
@@ -166,9 +191,15 @@ export function Wizard({
       : [];
 
   const ghosts =
-    !playing && editing?.prev ? (
+    !playing && (editing?.prev || prevPuck) ? (
       <g pointerEvents="none">
-        {ids.map((id) => {
+        {prevPuck && puck && Math.hypot(prevPuck[0] - puck.xy[0], prevPuck[1] - puck.xy[1]) > 2 && (
+          <g opacity={0.8}>
+            <line x1={prevPuck[0]} y1={prevPuck[1]} x2={puck.xy[0]} y2={puck.xy[1]} stroke="#111" strokeWidth={0.4} strokeDasharray="1.4 0.9" />
+            <circle cx={prevPuck[0]} cy={prevPuck[1]} r={0.8} fill="none" stroke="#111" strokeWidth={0.3} />
+          </g>
+        )}
+        {editing?.prev && ids.map((id) => {
           const a = editing.prev!.pos[id];
           const b = editing.m.pos[id];
           if (!a || !b) return null;
@@ -180,6 +211,14 @@ export function Wizard({
             </g>
           );
         })}
+      </g>
+    ) : null;
+
+  const handleDraw =
+    turnHandle && sel ? (
+      <g pointerEvents="none">
+        <line x1={shown[sel][0]} y1={shown[sel][1]} x2={turnHandle[0]} y2={turnHandle[1]} stroke="#e8590c" strokeWidth={0.35} strokeDasharray="0.8 0.5" />
+        <circle cx={turnHandle[0]} cy={turnHandle[1]} r={1.5} fill="#e8590c" stroke="#fff" strokeWidth={0.35} />
       </g>
     ) : null;
 
@@ -201,6 +240,10 @@ export function Wizard({
         return;
       }
       if (step === 5) return;
+      if (turnHandle && sel && Math.hypot(turnHandle[0] - pt[0], turnHandle[1] - pt[1]) < 2.4) {
+        drag.current = { kind: 'face', id: sel, moved: false };
+        return;
+      }
       let best: string | null = null;
       let bd = HIT_FT;
       for (const id of ids) {
@@ -221,17 +264,23 @@ export function Wizard({
     }
     const g = drag.current;
     if (!g) return;
-    if (g.kind === 'actor' && !ids.includes(g.id)) {
+    if ((g.kind === 'actor' || g.kind === 'face') && !ids.includes(g.id)) {
       drag.current = null;
       return;
     }
     if (kind === 'move') {
-      if (!insideBoards(drill.rink, pt)) return;
       let next: Moment;
-      if (g.kind === 'actor') next = { ...m, pos: { ...m.pos, [g.id]: r1(pt) } };
-      else {
+      if (g.kind === 'puck') {
+        if (!insideBoards(drill.rink, pt)) return;
         next = { ...m, puck: { xy: r1(pt) } };
         g.at = pt;
+      } else if (g.kind === 'face') {
+        const at = m.pos[g.id];
+        if (!at || Math.hypot(pt[0] - at[0], pt[1] - at[1]) < 1) return;
+        next = { ...m, face: { ...(m.face ?? {}), [g.id]: Math.round(angleTo(at, pt) / 5) * 5 } };
+      } else {
+        if (!insideBoards(drill.rink, pt)) return;
+        next = { ...m, pos: { ...m.pos, [g.id]: r1(pt) } };
       }
       const np = editing.set(next);
       if (g.moved) hist.replace(np);
@@ -302,7 +351,9 @@ export function Wizard({
       const at = pos[id];
       delete pos[id];
       const puck = m.puck?.holder === id ? (at ? { xy: at } : null) : m.puck;
-      return { ...m, pos, puck };
+      const face = { ...(m.face ?? {}) };
+      delete face[id];
+      return { ...m, pos, puck, ...(m.face ? { face } : {}) };
     };
     hist.commit({
       ...p,
@@ -328,7 +379,8 @@ export function Wizard({
     const ren = (m: Moment): Moment => {
       const pos: Record<string, XY> = {};
       for (const [k, v] of Object.entries(m.pos)) pos[k === from ? name : k] = v;
-      return { ...m, pos, puck: m.puck?.holder === from ? { holder: name } : m.puck };
+      const face = m.face ? Object.fromEntries(Object.entries(m.face).map(([k, v]) => [k === from ? name : k, v])) : undefined;
+      return { ...m, pos, puck: m.puck?.holder === from ? { holder: name } : m.puck, ...(face ? { face } : {}) };
     };
     hist.commit({
       ...p,
@@ -342,6 +394,14 @@ export function Wizard({
     return true;
   };
 
+  const giveTo = (to: string, from: string | null) => {
+    if (!editing) return;
+    hist.commit(editing.set({ ...editing.m, puck: { holder: to } }));
+    setSel(to);
+    if (!from || step === 1) say(`${to} has the puck.`);
+    else if (p.home.includes(from) === p.home.includes(to)) say(`Pass from ${from} to ${to}.`);
+    else say(`Turnover: ${to} takes it from ${from}.`);
+  };
   const setStartPuck = (pk: Moment['puck']) => {
     hist.commit({ ...p, moments: p.moments.map((m, i) => (i === 0 ? { ...m, puck: pk } : m)) });
     if (pk?.holder) say(`${pk.holder} has the puck.`);
@@ -416,7 +476,7 @@ export function Wizard({
   const role = p.role;
   const head: Record<Step, [string, string]> = {
     1: ['Who is on the ice?', 'Add the players you need and drag them to where the play starts. Add the puck, then drag it to a spot or drop it on a player to give it to them.'],
-    2: ['What happens before the freeze?', 'Drag players to where they skate next. Add a move for each step. Stop just before the moment the kid has to decide.'],
+    2: ['What happens before the freeze?', 'Drag players to where they skate next. To pass, tap the player with the puck and pick who gets it. Add a move for each step, and stop just before the moment the kid has to decide.'],
     3: ['What could happen next?', 'Make one version for each thing that can happen, for example who gets the puck. The kid sees one version each rep.'],
     4: [`Where should ${role} skate?`, `In each version, tap the spot where ${role} should go. Then write what the kid hears.`],
     5: ['Name it and try it', 'Give it a name, check the words the kid hears, then play it.'],
@@ -462,6 +522,21 @@ export function Wizard({
           >
             Start a new play
           </button>
+          {EXAMPLE_PLAYS.map((x) => (
+            <button
+              key={`ex-${x.id}`}
+              className="ghost small"
+              onClick={() => {
+                hist.reset({ ...clone(x), id: newId() });
+                setStep(2);
+                setMi(1);
+                setVi(0);
+                setShowOpen(false);
+              }}
+            >
+              Example: {x.title}
+            </button>
+          ))}
           {Object.values(plays).map((x) => (
             <button
               key={x.id}
@@ -520,6 +595,8 @@ export function Wizard({
             <Rink
               drill={drill}
               actors={shown}
+              facing={facing}
+              overlay={handleDraw}
               puck={puck}
               highlight={sel && step <= 3 ? [sel] : undefined}
               zones={answerZones}
@@ -566,6 +643,18 @@ export function Wizard({
                   </button>
                 ))}
               </div>
+              <button
+                className="secondary small"
+                onClick={() => {
+                  hist.commit(lineup5v5(p));
+                  setSel(null);
+                  setMi(0);
+                  setVi(0);
+                  say('Five on five. Drag anyone who starts somewhere else.');
+                }}
+              >
+                Set up 5 on 5
+              </button>
               <div className="row tight wrap">
                 <button className="secondary small" onClick={() => addPlayer('home')}>
                   + Our player
@@ -576,13 +665,8 @@ export function Wizard({
               </div>
               <div className="row tight wrap">
                 {!p.moments[0].puck && (
-                  <button className="secondary small" onClick={() => setStartPuck(sel && ids.includes(sel) ? { holder: sel } : { xy: [62, 72] })}>
-                    {sel && ids.includes(sel) ? `Give ${sel} the puck` : '+ Puck'}
-                  </button>
-                )}
-                {p.moments[0].puck && sel && ids.includes(sel) && p.moments[0].puck.holder !== sel && (
-                  <button className="ghost small" onClick={() => setStartPuck({ holder: sel })}>
-                    Give {sel} the puck
+                  <button className="secondary small" onClick={() => setStartPuck({ xy: [62, 72] })}>
+                    + Puck
                   </button>
                 )}
                 {p.moments[0].puck && (
@@ -592,7 +676,7 @@ export function Wizard({
                 )}
               </div>
               <p className="muted small">
-                The player with the ring and the "kid" tag is the one your kid plays as. At the freeze, the kid decides where that player skates. Our team is circles, theirs is squares.
+                The player with the ring and the "kid" tag is the one your kid plays as. At the freeze, the kid decides where that player skates. Our team is navy, theirs is red. The point on each oval shows where that player is looking.
               </p>
             </>
           )}
@@ -714,6 +798,51 @@ export function Wizard({
                   onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                 />
               </label>
+              {editing && step <= 3 && (
+                <div className="puckbox">
+                  {editing.m.puck?.holder === sel ? (
+                    <>
+                      <span className="small">
+                        <strong>{sel} has the puck.</strong> Pass to:
+                      </span>
+                      <div className="chips">
+                        {[...(p.home.includes(sel) ? p.home : p.away), ...(p.home.includes(sel) ? p.away : p.home)]
+                          .filter((x) => x !== sel && x !== 'G')
+                          .map((x) => (
+                            <button key={x} className={`pchip small ${p.home.includes(x) ? 'home' : 'away'}`} onClick={() => giveTo(x, sel)}>
+                              {x}
+                            </button>
+                          ))}
+                      </div>
+                      <span className="muted small">
+                        {step === 1 ? 'This changes who starts with it.' : 'The pass happens during this move.'} Red players mean a turnover. To dump or shoot, drag the puck to an empty spot.
+                      </span>
+                    </>
+                  ) : (
+                    <button className="secondary small" onClick={() => giveTo(sel, editing.m.puck?.holder ?? null)}>
+                      Give {sel} the puck
+                    </button>
+                  )}
+                </div>
+              )}
+              <div className="facebox small">
+                <span>
+                  <strong>Looking:</strong> {editing?.m.face?.[sel] !== undefined ? 'where you turned them' : editing?.m.puck?.holder === sel ? 'where they skate (auto)' : 'at the puck (auto)'}
+                </span>
+                <span className="muted">Drag the orange dot in front of {sel} to turn them.</span>
+                {editing?.m.face?.[sel] !== undefined && (
+                  <button
+                    className="ghost small"
+                    onClick={() => {
+                      const face = { ...(editing.m.face ?? {}) };
+                      delete face[sel];
+                      hist.commit(editing.set({ ...editing.m, face }));
+                    }}
+                  >
+                    Back to auto
+                  </button>
+                )}
+              </div>
               <div className="row tight wrap">
                 {sel !== p.role && p.home.includes(sel) && (
                   <button className="ghost small" onClick={() => hist.commit({ ...p, role: sel })}>

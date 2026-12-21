@@ -1,0 +1,317 @@
+{
+  "id": "breakout-read",
+  "title": "Breakout read: D1 wins the corner",
+  "setup": "You are the center. Red dumps it in. Watch D1 and F1 race to the puck.",
+  "prompt": "Where do you skate next?",
+  "role": "C",
+  "home": [
+    "G",
+    "D1",
+    "D2",
+    "LW",
+    "C",
+    "RW"
+  ],
+  "away": [
+    "F1",
+    "F2",
+    "F3",
+    "D3",
+    "D4"
+  ],
+  "moments": [
+    {
+      "pos": {
+        "G": [
+          42.5,
+          13
+        ],
+        "D1": [
+          60,
+          55
+        ],
+        "D2": [
+          25,
+          55
+        ],
+        "LW": [
+          18,
+          70
+        ],
+        "C": [
+          42.5,
+          64
+        ],
+        "RW": [
+          67,
+          70
+        ],
+        "F1": [
+          76,
+          70
+        ],
+        "F2": [
+          62,
+          78
+        ],
+        "F3": [
+          32,
+          86
+        ],
+        "D3": [
+          25,
+          96
+        ],
+        "D4": [
+          60,
+          96
+        ]
+      },
+      "puck": {
+        "holder": "F2"
+      },
+      "durMs": null
+    },
+    {
+      "pos": {
+        "G": [
+          42.5,
+          13
+        ],
+        "D1": [
+          70,
+          20
+        ],
+        "D2": [
+          30,
+          35
+        ],
+        "LW": [
+          18,
+          52
+        ],
+        "C": [
+          48,
+          46
+        ],
+        "RW": [
+          72,
+          52
+        ],
+        "F1": [
+          74,
+          28
+        ],
+        "F2": [
+          60,
+          60
+        ],
+        "F3": [
+          38,
+          66
+        ],
+        "D3": [
+          25,
+          96
+        ],
+        "D4": [
+          60,
+          96
+        ]
+      },
+      "puck": {
+        "xy": [
+          74,
+          8
+        ]
+      },
+      "durMs": null,
+      "face": {
+        "D1": 70
+      }
+    },
+    {
+      "pos": {
+        "G": [
+          42.5,
+          13
+        ],
+        "D1": [
+          72,
+          9
+        ],
+        "D2": [
+          32,
+          16
+        ],
+        "LW": [
+          15,
+          40
+        ],
+        "C": [
+          48,
+          42
+        ],
+        "RW": [
+          76,
+          40
+        ],
+        "F1": [
+          77,
+          17
+        ],
+        "F2": [
+          62,
+          45
+        ],
+        "F3": [
+          40,
+          50
+        ],
+        "D3": [
+          25,
+          96
+        ],
+        "D4": [
+          60,
+          96
+        ]
+      },
+      "puck": {
+        "holder": "D1"
+      },
+      "durMs": null,
+      "face": {}
+    }
+  ],
+  "versions": [
+    {
+      "key": "drill-c8jotx",
+      "name": "D1 beats F1",
+      "moment": {
+        "pos": {
+          "G": [
+            42.5,
+            13
+          ],
+          "D1": [
+            74,
+            24
+          ],
+          "D2": [
+            32,
+            16
+          ],
+          "LW": [
+            15,
+            40
+          ],
+          "C": [
+            48,
+            42
+          ],
+          "RW": [
+            79,
+            34
+          ],
+          "F1": [
+            76,
+            10
+          ],
+          "F2": [
+            64,
+            36
+          ],
+          "F3": [
+            40,
+            50
+          ],
+          "D3": [
+            25,
+            96
+          ],
+          "D4": [
+            60,
+            96
+          ]
+        },
+        "puck": {
+          "holder": "D1"
+        },
+        "durMs": null
+      },
+      "answer": [
+        60,
+        28
+      ],
+      "good": "D1 beat F1. Come low in the middle on D1's side for a short pass.",
+      "close": "Right idea. Get a step closer to D1 so the pass is short.",
+      "wrong": "D1 got past F1 and is coming up the right side. Support low on that side."
+    },
+    {
+      "key": "drill-jgi1ua",
+      "name": "F1 pins D1",
+      "moment": {
+        "pos": {
+          "G": [
+            42.5,
+            13
+          ],
+          "D1": [
+            72,
+            9
+          ],
+          "D2": [
+            20,
+            5
+          ],
+          "LW": [
+            10,
+            32
+          ],
+          "C": [
+            48,
+            42
+          ],
+          "RW": [
+            76,
+            40
+          ],
+          "F1": [
+            75,
+            10
+          ],
+          "F2": [
+            64,
+            30
+          ],
+          "F3": [
+            40,
+            50
+          ],
+          "D3": [
+            25,
+            96
+          ],
+          "D4": [
+            60,
+            96
+          ]
+        },
+        "puck": {
+          "holder": "D2"
+        },
+        "durMs": null
+      },
+      "answer": [
+        28,
+        24
+      ],
+      "good": "F1 pinned D1, so the puck went behind the net to D2. Swing low to D2's side.",
+      "close": "Right side of the ice. Get a little lower so D2 has a short pass.",
+      "wrong": "Watch the puck. It went behind the net to D2, so support on the left."
+    }
+  ],
+  "targetSize": "normal",
+  "mirror": false
+}

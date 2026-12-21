@@ -17,6 +17,8 @@ export interface Frame {
   /** Interior route points from the prior anchor to this frame, per actor (spec 12: "Optional routes on the arrival frame"). Key name is a trial assumption. */
   routes?: Record<string, XY[]>;
   caption?: string;
+  /** Trial extension: where players look, degrees per actor (0 = right, 90 = down the screen). Unset players face the puck. */
+  face?: Record<string, number>;
   /** Trial extension: actor IDs to highlight while this frame is on screen. */
   highlight?: string[];
 }

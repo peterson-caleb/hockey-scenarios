@@ -42,3 +42,28 @@ describe('starter drills', () => {
         expect(inArea(d.branches[0].review.contrast!.ifWithin, tap)).toBe(contrast);
       });
 });
+
+describe('breakout example', () => {
+  const d = byId('breakout-read');
+  const branch = (id: string) => d.branches.find((b) => b.id === id)!;
+  it('is valid, 5 on 5 plus our goalie, every spot inside the boards', () => {
+    expect(validateDrill(d).ok).toBe(true);
+    expect(d.teams.home).toHaveLength(6);
+    expect(d.teams.away).toHaveLength(5);
+  });
+  it('grades the center by version: low right when D1 beats F1, low left when the puck goes D to D', () => {
+    const a = branch('d1-beats-f1');
+    const b = branch('f1-pins-d1');
+    const grade = (br: typeof a, p: XY) => {
+      const r = gradeMove(d, br.read, p);
+      return r.valid ? r.grade : null;
+    };
+    expect(grade(a, [60, 28])).toBe(2);
+    expect(grade(a, [28, 24])).toBe(0);
+    expect(grade(b, [28, 24])).toBe(2);
+    expect(grade(b, [60, 28])).toBe(0);
+    expect(inArea(b.review.contrast!.ifWithin, [60, 28])).toBe(true);
+    expect(a.read.cue).toBe('D1');
+    expect(b.read.cue).toBe('D2');
+  });
+});

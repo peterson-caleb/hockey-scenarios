@@ -13,6 +13,7 @@ export function mirrorDrill(drill: Drill): Drill {
     xy: Object.fromEntries(Object.entries(f.xy).map(([k, v]) => [k, mx(v)])),
     puck: f.puck ? { ...f.puck, ...(f.puck.xy ? { xy: mx(f.puck.xy) } : {}) } : f.puck,
     routes: f.routes ? Object.fromEntries(Object.entries(f.routes).map(([k, v]) => [k, v.map(mx)])) : f.routes,
+    ...(f.face ? { face: Object.fromEntries(Object.entries(f.face).map(([k, a]) => [k, (540 - a) % 360])) } : {}),
   });
   return {
     ...drill,

@@ -34,7 +34,8 @@ import { actorIds, samplePuck, sampleActors, trackEnd } from '../core/timeline';
 import type { CircleArea, Drill, Grade, RinkView, XY } from '../core/types';
 import { parseDrillText, validateDrill } from '../core/validate';
 import { CopyButton, download } from './Bench';
-import { COLORS, Rink, puckOffset, type ZoneDraw } from './Rink';
+import { COLORS, Rink, type ZoneDraw } from './Rink';
+import { facingKeys, puckOffsetFrom, sampleFacing } from '../core/facing';
 import { useClock } from './useClock';
 import { STARTERS } from '../drills';
 
@@ -176,7 +177,9 @@ export function Editor({
   const t = Math.min(clock.t, end);
   const ids = actorIds(d);
   const actors = sampleActors(track, ids, t);
-  const puck = samplePuck(track, t, puckOffset(d));
+  const fkeys = useMemo(() => facingKeys(d, track, actorIds(d)), [d, track]);
+  const facing = sampleFacing(fkeys, ids, t);
+  const puck = samplePuck(track, t, puckOffsetFrom(fkeys, d));
   const validation = useMemo(() => validateDrill(d), [d]);
   const savedTop = Math.max(0, ...library.filter((x) => x.id === d.id).map((x) => x.revision));
   const nextRev = Math.max(d.revision, savedTop + 1);
@@ -462,6 +465,7 @@ export function Editor({
           <Rink
             drill={d}
             actors={actors}
+            facing={facing}
             puck={puck}
             highlight={sel ? [sel] : undefined}
             zones={zones}

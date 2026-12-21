@@ -6,7 +6,8 @@ import { makeSelector, type Selector } from '../core/selection';
 import { summarize, type Attempt } from '../core/session';
 import { actorIds, buildTrack, frameDecorations, sampleActors, samplePuck, trackEnd } from '../core/timeline';
 import type { Drill, Frame, GradeResult, XY } from '../core/types';
-import { Rink, puckOffset } from './Rink';
+import { Rink } from './Rink';
+import { facingKeys, puckOffsetFrom, sampleFacing } from '../core/facing';
 import { canSpeak, speak, type Settings } from './settings';
 import { GradeBadge } from './GradeBadge';
 import { useClock } from './useClock';
@@ -109,7 +110,6 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
   const branch = (rep && oriented.branches.find((b) => b.id === rep.branchId)) || oriented.branches[0];
   const read = branch.read;
   const playTrack = useMemo(() => buildTrack(oriented, branch.id), [oriented, branch.id]);
-  const offset = useMemo(() => puckOffset(oriented), [oriented]);
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -252,7 +252,9 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
   const track = seg ? seg.track : isDemo ? modelTrack : playTrack;
   const t = clock.t;
   const actors = sampleActors(track, ids, t);
-  const puck = samplePuck(track, t, offset);
+  const fkeys = useMemo(() => facingKeys(oriented, track, actorIds(oriented)), [oriented, track]);
+  const facing = sampleFacing(fkeys, ids, t);
+  const puck = samplePuck(track, t, puckOffsetFrom(fkeys, oriented));
   const pastAsk = isDemo && t >= read.ms;
   const deco = seg ? frameDecorations(track, t, read.ms + 1) : isDemo ? frameDecorations(track, t, 0) : {};
   const startC = sampleActors(playTrack, [oriented.role], read.ms)[oriented.role];
@@ -306,6 +308,7 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
             <Rink
               drill={oriented}
               actors={actors}
+              facing={facing}
               puck={puck}
               highlight={highlight}
               zones={zones}

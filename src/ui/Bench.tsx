@@ -8,7 +8,8 @@ import { actorIds, buildTrack, frameDecorations, sampleActors, samplePuck, track
 import type { Drill, XY } from '../core/types';
 import { parseDrillText, validateDrill } from '../core/validate';
 import { GradeBadge } from './GradeBadge';
-import { Rink, puckOffset, type ZoneDraw } from './Rink';
+import { Rink, type ZoneDraw } from './Rink';
+import { facingKeys, puckOffsetFrom, sampleFacing } from '../core/facing';
 import { useClock } from './useClock';
 
 const BRANCH_COLORS = ['#0e7c6b', '#7a4fd0', '#c46a0e', '#2b6cb0', '#b83280', '#2f855a', '#975a16', '#4a5568'];
@@ -47,7 +48,9 @@ export function Bench({
   const t = Math.min(clock.t, end);
   const ids = actorIds(drill);
   const actors = sampleActors(track, ids, t);
-  const puck = samplePuck(track, t, puckOffset(oriented));
+  const fkeys = useMemo(() => facingKeys(oriented, track, actorIds(oriented)), [oriented, track]);
+  const facing = sampleFacing(fkeys, ids, t);
+  const puck = samplePuck(track, t, puckOffsetFrom(fkeys, oriented));
   const deco = frameDecorations(track, t, readMs + 1);
 
   const zones: ZoneDraw[] = oriented.branches
@@ -131,6 +134,7 @@ export function Bench({
           <Rink
             drill={oriented}
             actors={actors}
+            facing={facing}
             puck={puck}
             zones={zones}
             probe={probe}
