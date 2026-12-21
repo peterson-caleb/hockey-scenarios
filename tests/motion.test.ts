@@ -84,15 +84,30 @@ describe('board motion', () => {
     expect(c.xy[0]).toBeLessThan(10);
   });
 
-  it('a dump gets to its spot early and sits there', () => {
+  it('skaters get going right away instead of saving it for the end of the step', () => {
+    const steps = two((a, b) => [a, { ...b, pos: { ...b.pos, C: [42.5, 24] } }]);
+    const times = stepTimes(steps);
+    const at = (f: number) => boardActors(steps, times, ['C'], times[1] * f).C;
+    // C (42.5,64) to (42.5,24) is 40 ft from a stop to a stop.
+    expect(64 - at(0.25)[1]).toBeGreaterThan(40 * 0.18);
+    expect(64 - at(0.5)[1]).toBeCloseTo(20, 0);
+    expect(at(1)).toEqual([42.5, 24]);
+  });
+
+  it('a dump lands as the step ends, with the skaters', () => {
     const steps = two((a, b) => [
       { ...a, puck: { holder: 'C' } },
       { ...b, pos: { ...b.pos, D1: [70, 20] }, puck: { xy: [74, 8] } },
     ]);
     const times = stepTimes(steps);
-    // C (42.5,64) to (74,8) is about 64.3 ft: 64.3 / 35 = about 1.84 s of flight inside a longer skating step.
-    expect(times[1]).toBeGreaterThan(1900);
-    expect(boardPuck(steps, times, 1900)?.xy).toEqual([74, 8]);
+    // D1 (60,55) to (70,20) is 36.4 ft at 12 ft/s, about 3.0 s; C (42.5,64) to (74,8) is 64.3 ft / 35 ft/s, about 1.84 s of flight.
+    expect(times[1]).toBeGreaterThan(2900);
+    const end = times[1];
+    expect(boardPuck(steps, times, end - 2000)?.holder).toBe('C');
+    const mid = boardPuck(steps, times, end - 900)!;
+    expect(mid.holder).toBeNull();
+    expect(Math.hypot(mid.xy[0] - 74, mid.xy[1] - 8)).toBeGreaterThan(20);
+    expect(boardPuck(steps, times, end)?.xy).toEqual([74, 8]);
   });
 
   it('a loose puck waits until the skater reaches it', () => {

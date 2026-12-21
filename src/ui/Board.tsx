@@ -437,7 +437,7 @@ export function Board() {
     }
     if (!insideBoards(drill.rink, p)) return say('Keep the puck inside the boards.');
     put({ ...fresh, puck: { xy: r1(p) } });
-    if (i > 0 && passLine([shownSteps[i - 1], { ...fresh, puck: { xy: r1(p) } }], 1)) say('Dump. The puck leaves as the step starts. Drag the dot on its path onto the boards to make it a rim.');
+    if (i > 0 && passLine([shownSteps[i - 1], { ...fresh, puck: { xy: r1(p) } }], 1)) say('Dump. It lands as the step ends. Drag the dot on its path onto the boards to make it a rim.');
   };
 
   // ---------- keyboard ----------
@@ -865,7 +865,7 @@ export function Board() {
               <li>Drag a player to move them. Tap one to turn or rename them.</li>
               <li>A dashed ring marks who has the puck. Each step card says how the puck moved.</li>
               <li>Drag the puck onto a player to pass. The puck gets there as they do, at the end of the step.</li>
-              <li>Drag the puck to open ice to dump it. It leaves as the step starts.</li>
+              <li>Drag the puck to open ice to dump it. Passes and dumps land as the step ends, when the skaters reach their spots.</li>
               <li>To pick up a loose puck, skate a player within 4 ft of it, then drag the puck onto them. Play shows them take it as they arrive.</li>
               <li>A dashed line shows the puck's path. Drag its dot onto the boards for a bank pass or a rim.</li>
               <li>+ Step saves the next picture. Next and Back walk through them, so you can stop and ask.</li>

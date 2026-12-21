@@ -110,9 +110,9 @@ export function boardDrill(b: Board): Drill {
 
 // ---------- motion ----------
 // Players skate smooth curves through their spots and keep their speed through
-// a step instead of stopping at it. The puck travels at its own speed: a pass,
-// dump or rim leaves at the start of the step and gets there quickly; a loose
-// puck waits until someone skates to it.
+// a step instead of stopping at it. The puck travels at its own speed, and every
+// pass, dump or rim leaves just late enough to land as the step ends, when the
+// skaters reach their spots. A loose puck waits until someone skates to it.
 
 /** Trial assumption for youth passes and dumps, about 24 mph, matching the live page edit of 21 Dec. Not from a standard; tune by eye. */
 export const PUCK_FT_PER_S = 35;
@@ -174,7 +174,7 @@ export function passLine(steps: Step[], k: number): PassLine | null {
     const from = a.holder ? s.pos[a.holder] ?? prev.pos[a.holder] : a.xy;
     return from ? { kind: 'pass', from, via: s.puckVia, to } : null;
   }
-  const from = a.holder ? prev.pos[a.holder] : a.xy;
+  const from = a.holder ? s.pos[a.holder] ?? prev.pos[a.holder] : a.xy;
   if (!from || (dist(from, to) < 1 && !s.puckVia)) return null;
   return { kind: 'loose', from, via: s.puckVia, to };
 }
@@ -310,11 +310,7 @@ export function boardActors(steps: Step[], times: number[], ids: string[], t: nu
   }
   const k = segmentAt(times, t);
   const dt = Math.max(1, times[k + 1] - times[k]);
-  const u = Math.min(1, Math.max(0, (t - times[k]) / dt));
-  const h00 = 2 * u ** 3 - 3 * u ** 2 + 1;
-  const h10 = u ** 3 - 2 * u ** 2 + u;
-  const h01 = -2 * u ** 3 + 3 * u ** 2;
-  const h11 = u ** 3 - u ** 2;
+  const tau = Math.min(dt, Math.max(0, t - times[k]));
   for (const id of ids) {
     const p0 = steps[k].pos[id];
     const p1 = steps[k + 1].pos[id];
@@ -323,19 +319,70 @@ export function boardActors(steps: Step[], times: number[], ids: string[], t: nu
       if (p) out[id] = p;
       continue;
     }
-    const m0 = tangent(steps, times, k, id);
-    const m1 = tangent(steps, times, k + 1, id);
-    out[id] = [
-      h00 * p0[0] + h10 * dt * m0[0] + h01 * p1[0] + h11 * dt * m1[0],
-      h00 * p0[1] + h10 * dt * m0[1] + h01 * p1[1] + h11 * dt * m1[1],
-    ];
+    out[id] = skate(p0, p1, tangent(steps, times, k, id), tangent(steps, times, k + 1, id), dt, tau);
   }
   return out;
 }
 
+/** Time a skater takes to get up to speed from a stop, or to stop. Trial value, tuned by eye. */
+const RAMP_MS = 300;
+
+/**
+ * Where a skater is tau ms into a leg of dt ms. The path is a Hermite curve;
+ * the timing is even: a short ramp from the start speed, a steady cruise,
+ * and a short ramp to the end speed, so nobody saves their skating for the
+ * end of the step.
+ */
+function skate(p0: XY, p1: XY, m0: XY, m1: XY, dt: number, tau: number): XY {
+  const at = (u: number): XY => {
+    const h00 = 2 * u ** 3 - 3 * u ** 2 + 1;
+    const h10 = u ** 3 - 2 * u ** 2 + u;
+    const h01 = -2 * u ** 3 + 3 * u ** 2;
+    const h11 = u ** 3 - u ** 2;
+    return [
+      h00 * p0[0] + h10 * dt * m0[0] + h01 * p1[0] + h11 * dt * m1[0],
+      h00 * p0[1] + h10 * dt * m0[1] + h01 * p1[1] + h11 * dt * m1[1],
+    ];
+  };
+  if (dist(p0, p1) < 0.05 && Math.hypot(...m0) < 1e-6 && Math.hypot(...m1) < 1e-6) return p0;
+  // Arc length table along the curve.
+  const N = 24;
+  const us: number[] = [0];
+  const ls: number[] = [0];
+  let prev = p0;
+  for (let j = 1; j <= N; j++) {
+    const u = j / N;
+    const q = at(u);
+    us.push(u);
+    ls.push(ls[j - 1] + dist(prev, q));
+    prev = q;
+  }
+  const L = ls[N];
+  if (L < 0.05) return at(tau / dt);
+  const v0 = Math.hypot(...m0);
+  const v1 = Math.hypot(...m1);
+  const A = Math.min(RAMP_MS, dt / 4);
+  const B = A;
+  const vc = (L - (v0 * A + v1 * B) / 2) / (dt - (A + B) / 2);
+  if (!(vc > 0)) return at(tau / dt);
+  // Distance covered by time tau on the ramp, cruise, ramp profile.
+  let d: number;
+  if (tau <= A) d = v0 * tau + ((vc - v0) * tau * tau) / (2 * A);
+  else if (tau <= dt - B) d = ((v0 + vc) * A) / 2 + vc * (tau - A);
+  else {
+    const r = dt - tau; // time left
+    d = L - (v1 * r + ((vc - v1) * r * r) / (2 * B));
+  }
+  d = Math.min(L, Math.max(0, d));
+  let j = 1;
+  while (j < N && ls[j] < d) j++;
+  const f = (d - ls[j - 1]) / Math.max(1e-9, ls[j] - ls[j - 1]);
+  return at(us[j - 1] + (us[j] - us[j - 1]) * f);
+}
+
 /**
  * The puck at time t. Carried: on the carrier's stick. Pass, dump or rim: it
- * leaves at the start of the step at PUCK_FT_PER_S, leading a moving receiver.
+ * flies at PUCK_FT_PER_S and leaves late enough to land as the step ends.
  * Loose to a player: it waits until that player skates within PICKUP_FT.
  */
 export function boardPuck(
@@ -405,13 +452,19 @@ export function boardPuck(
     if (t < release) return a.holder ? { xy: on(a.holder, t) ?? from, holder: a.holder } : { xy: from, holder: null };
     return { xy: pointAlong(path(from, to), (t - release) / Math.max(1, t1 - release)), holder: null };
   }
-  // Dump, rim or chip to open ice: leaves at once and waits there.
-  const from = a.holder ? on(a.holder, t0) : a.xy ?? null;
-  const to = b.xy ?? from;
-  if (!from || !to) return still(steps[k + 1], t);
-  const pts = path(from, to);
-  const fly = Math.max(1, Math.min(span, (pathLength(pts) / PUCK_FT_PER_S) * 1000));
-  return t >= t0 + fly ? { xy: to, holder: null } : { xy: pointAlong(pts, (t - t0) / fly), holder: null };
+  // Dump, rim or chip to open ice: also lands as the step ends, so it does not sit waiting for the skaters.
+  const to = b.xy;
+  if (!to) return still(steps[k + 1], t);
+  let release = t0;
+  let from: XY = a.holder ? on(a.holder, t0) ?? to : a.xy ?? to;
+  for (let i = 0; i < 3; i++) {
+    const fly = Math.min(span, (pathLength(path(from, to)) / PUCK_FT_PER_S) * 1000);
+    release = t1 - fly;
+    from = a.holder ? on(a.holder, release) ?? from : a.xy ?? from;
+  }
+  if (t >= t1) return { xy: to, holder: null };
+  if (t < release) return a.holder ? { xy: on(a.holder, t) ?? from, holder: a.holder } : { xy: from, holder: null };
+  return { xy: pointAlong(path(from, to), (t - release) / Math.max(1, t1 - release)), holder: null };
 }
 
 export function lineTrack(steps: Step[]): Frame[] {
