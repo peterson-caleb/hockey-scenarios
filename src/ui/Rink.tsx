@@ -47,6 +47,8 @@ export interface RinkProps {
   underlay?: ReactNode;
   /** Editor drawing over everything (live stroke). */
   overlay?: ReactNode;
+  /** Text shown on each oval when it differs from the internal id. */
+  labels?: Record<string, string>;
 }
 
 const ACTOR_R = 2.6;
@@ -230,7 +232,7 @@ export function Rink(p: RinkProps) {
               {holder === id && <ellipse rx={BODY_RX + 0.45} ry={BODY_RY + 0.45} fill="none" stroke="#111" strokeWidth={0.35} />}
             </g>
             <text className="actor-label" y={0.95}>
-              {id}
+              {p.labels?.[id] ?? id}
             </text>
           </g>
         );

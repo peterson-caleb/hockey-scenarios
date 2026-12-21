@@ -6,7 +6,18 @@ runs the P1 to P5 flow on the corner drill. The test bench forces outcomes,
 scrubs the timeline, probes taps under every outcome and runs the page 8
 reference cases in both orientations.
 
-The Player and Build tabs are the coach app. The test bench (spec section 14) opens from the settings panel.
+The Board tab opens first. It is a coach's whiteboard to drive live in front
+of the team (`src/core/board.ts`, `src/ui/Board.tsx`): drag players and the
+puck, drop the puck on a player to pass, tap a player to turn or rename them,
+save steps with + Step and walk through them with Next, Back, Play or the
+arrow keys. Pen, Arrow, Circle and X draw on the current step. "Show the right
+way from step N" starts a second line of steps; Compare puts the two lines
+side by side and marks every player more than 5 ft from the right spot.
+Present hides everything but the rink and the controls. Labels only need to
+be unique within a team. Boards autosave to `hst.board.v1` and save to
+`hst.boards.v1` in this browser.
+
+The Player and Build tabs are the quiz side of the app. The test bench (spec section 14) opens from the settings panel.
 
 Build mode is a guided five step builder: players and start positions, the
 moves before the freeze, the versions of what happens next, the right spot and
