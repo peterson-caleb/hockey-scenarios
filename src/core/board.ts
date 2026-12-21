@@ -131,10 +131,16 @@ function puckSpot(s: Step): XY | null {
   return s.puck.xy ?? null;
 }
 
-/** The player within PICKUP_FT of a spot, nearest first, or null. */
-function nearestTo(s: Step, xy: XY): string | null {
+/**
+ * How close a loose puck has to be for a player to count as on it. The puck is
+ * drawn on the stick 3.4 ft out, so a drop at the stick lands 3 to 5 ft away.
+ */
+export const REACH_FT = 5.5;
+
+/** The player within REACH_FT of a spot, nearest first, or null. */
+export function nearestTo(s: Step, xy: XY): string | null {
   let best: string | null = null;
-  let bd = PICKUP_FT;
+  let bd = REACH_FT;
   for (const [id, p] of Object.entries(s.pos)) {
     const d = dist(p, xy);
     if (d <= bd) [best, bd] = [id, d];
@@ -149,7 +155,7 @@ function nearestTo(s: Step, xy: XY): string | null {
 export function carrierOf(prev: Step, s: Step): string | null {
   const a = prev.puck;
   const b = s.puck;
-  if (!a?.xy || !b?.xy || s.puckVia) return null;
+  if (!a?.xy || !b?.xy || s.puckVia || dist(a.xy, b.xy) < 1) return null;
   const p = nearestTo(prev, a.xy);
   return p && p === nearestTo(s, b.xy) ? p : null;
 }
@@ -162,8 +168,8 @@ function skatesToIt(prev: Step, s: Step): boolean {
   const p0 = prev.pos[b.holder];
   const p1 = s.pos[b.holder];
   if (!p0 || !p1) return false;
-  // Close to the puck at the end, or skated past it on the way.
-  return dist(p1, a.xy) <= PICKUP_FT || segDistance(a.xy, p0, p1) <= PICKUP_FT;
+  // Already on it, close to it at the end, or skated past it on the way.
+  return nearestTo(prev, a.xy) === b.holder || dist(p1, a.xy) <= PICKUP_FT || segDistance(a.xy, p0, p1) <= PICKUP_FT;
 }
 function segDistance(p: XY, a: XY, b: XY) {
   const dx = b[0] - a[0];
@@ -213,7 +219,7 @@ export function puckNote(steps: Step[], k: number, label: (id: string) => string
   if (!b) return '';
   if (!a) return b.holder ? `${label(b.holder)} has it` : '';
   if (a.holder && a.holder === b.holder) return '';
-  if (b.holder && skatesToIt(prev, s)) return `${label(b.holder)} picks it up`;
+  if (b.holder && skatesToIt(prev, s)) return `${label(b.holder)} ${a.xy && nearestTo(prev, a.xy) === b.holder ? 'skates it' : 'picks it up'}`;
   const c = carrierOf(prev, s);
   if (c) return `${label(c)} skates it`;
   const l = passLine(steps, k);
@@ -461,11 +467,12 @@ export function boardPuck(
   if (!a.holder && a.xy && b.holder && skatesToIt(steps[k], steps[k + 1])) {
     // Pickup: the puck waits for the skater.
     const start = a.xy;
+    const reach = nearestTo(steps[k], start) === b.holder ? REACH_FT : PICKUP_FT;
     let tp = t1;
     for (let i = 0; i <= 40; i++) {
       const ms = t0 + (span * i) / 40;
       const p = boardActors(steps, times, [b.holder], ms)[b.holder];
-      if (p && dist(p, start) <= PICKUP_FT) {
+      if (p && dist(p, start) <= reach) {
         tp = ms;
         break;
       }

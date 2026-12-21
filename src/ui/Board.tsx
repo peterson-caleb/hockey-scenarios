@@ -6,6 +6,7 @@ import {
   boardDrill,
   boardPuck,
   passLine,
+  nearestTo,
   puckNote,
   snapToBoards,
   holdMs,
@@ -46,7 +47,7 @@ const KEY_NOW = 'hst.board.v1';
 const KEY_LIB = 'hst.boards.v1';
 const HIT_FT = 3.4;
 const PUCK_HIT_FT = 2.2;
-const DROP_FT = 4;
+const DROP_FT = 4.5;
 const HANDLE_FT = 7;
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -419,11 +420,18 @@ export function Board() {
       setSel(a.id);
       setLabelDraft(labels[a.id] ?? '');
       if (!insideBoards(drill.rink, p)) return say('Keep players inside the boards.');
+      // A loose puck on this player's stick goes with them: they take it.
+      const before = steps[i];
+      if (before.puck?.xy && nearestTo(before, before.puck.xy) === a.id) {
+        put({ ...s, puck: { holder: a.id } });
+        return say(`${labels[a.id]} takes the loose puck with them. Drag the puck away if they should leave it.`);
+      }
       return put(s);
     }
     if (!a.moved) return;
     let to: string | null = null;
     let td = DROP_FT;
+    // A drop a little past the stick still counts.
     for (const id of ids) {
       const at = s.pos[id];
       if (!at) continue;

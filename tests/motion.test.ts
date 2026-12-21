@@ -113,6 +113,29 @@ describe('board motion', () => {
     expect(boardPuck(steps, times, times[1])?.xy).toEqual([31, 98]);
   });
 
+  it('counts a puck dropped just past the stick as on the skater', () => {
+    // Puck 4.6 ft from C at the end, as when it is dropped a little past the stick.
+    const steps = two((a, b) => [
+      { ...a, puck: { xy: [44, 67] } },
+      { ...b, pos: { ...b.pos, C: [30, 100] }, puck: { xy: [31, 104.5] } },
+    ]);
+    expect(carrierOf(steps[0], steps[1])).toBe('C');
+  });
+
+  it('a skater already on a loose puck takes it at once when they skate off with it', () => {
+    const steps = two((a, b) => [
+      { ...a, puck: { xy: [44, 68] } },
+      { ...b, pos: { ...b.pos, C: [60, 100] }, puck: { holder: 'C' } },
+    ]);
+    const times = stepTimes(steps);
+    expect(puckNote(steps, 1, (id) => id)).toBe('C skates it');
+    const ms = times[1] * 0.3;
+    const c = boardActors(steps, times, ['C'], ms).C;
+    const q = boardPuck(steps, times, ms)!;
+    expect(q.holder).toBe('C');
+    expect(Math.hypot(q.xy[0] - c[0], q.xy[1] - c[1])).toBeLessThan(0.5);
+  });
+
   it('a dump lands as the step ends, with the skaters', () => {
     const steps = two((a, b) => [
       { ...a, puck: { holder: 'C' } },
