@@ -6,6 +6,8 @@ runs the P1 to P5 flow on the corner drill. The test bench forces outcomes,
 scrubs the timeline, probes taps under every outcome and runs the page 8
 reference cases in both orientations.
 
+The Player and Build tabs are the coach app. The test bench (spec section 14) opens from the settings panel.
+
 Build mode is a guided five step builder: players and start positions, the
 moves before the freeze, the versions of what happens next, the right spot and
 feedback for each version, then name and try. Timing comes from distance at

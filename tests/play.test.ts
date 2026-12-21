@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gradeMove, inArea } from '../src/core/grade';
 import { insideBoards } from '../src/core/rink';
-import { autoDuration, cloneMoment, compilePlay, cueFor, missing, lineup5v5, newPlay, tidyPlay, type Play } from '../src/core/play';
+import { autoDuration, cloneMoment, compilePlay, cueFor, missing, lineup5v5, newPlay, setMoment, tidyPlay, type Play } from '../src/core/play';
 import { validateDrill } from '../src/core/validate';
 
 /** The corner battle, built the way a coach would in the guided builder. */
@@ -93,5 +93,46 @@ describe('lineup5v5', () => {
     expect(p.role).toBe('C');
     const d = compilePlay(p);
     for (const xy of Object.values(d.shared[0].xy)) expect(insideBoards(d.rink, xy)).toBe(true);
+  });
+});
+
+describe('setMoment carries edits forward', () => {
+  const base = () => {
+    const p = lineup5v5(newPlay('c'));
+    p.moments.push(cloneMoment(p.moments[0]), cloneMoment(p.moments[0]));
+    p.versions.push({ key: 'a', name: 'A', moment: cloneMoment(p.moments[2]), answer: null, good: '', close: '', wrong: '' });
+    return p;
+  };
+  it('moves a player in every later move and version that still had the old spot', () => {
+    const p = base();
+    const next = { ...p.moments[0], pos: { ...p.moments[0].pos, F2: [62, 78] as [number, number] } };
+    const q = setMoment(p, 0, next);
+    expect(q.moments[1].pos.F2).toEqual([62, 78]);
+    expect(q.moments[2].pos.F2).toEqual([62, 78]);
+    expect(q.versions[0].moment.pos.F2).toEqual([62, 78]);
+  });
+  it('stops at the first move where the coach put the player somewhere else', () => {
+    const p = base();
+    p.moments[2].pos.F2 = [70, 30];
+    p.versions[0].moment.pos.F2 = [70, 30];
+    const q = setMoment(p, 0, { ...p.moments[0], pos: { ...p.moments[0].pos, F2: [62, 78] } });
+    expect(q.moments[1].pos.F2).toEqual([62, 78]);
+    expect(q.moments[2].pos.F2).toEqual([70, 30]);
+    expect(q.versions[0].moment.pos.F2).toEqual([70, 30]);
+  });
+  it('carries who has the puck and where players look', () => {
+    const p = base();
+    const q = setMoment(p, 0, { ...p.moments[0], puck: { holder: 'F2' }, face: { D1: 45 } });
+    expect(q.moments[2].puck).toEqual({ holder: 'F2' });
+    expect(q.versions[0].moment.puck).toEqual({ holder: 'F2' });
+    expect(q.moments[1].face).toEqual({ D1: 45 });
+    const r = setMoment(q, 0, { ...q.moments[0], face: {} });
+    expect(r.moments[2].face).toBeUndefined();
+  });
+  it('leaves earlier moves alone', () => {
+    const p = base();
+    const q = setMoment(p, 1, { ...p.moments[1], pos: { ...p.moments[1].pos, C: [50, 40] } });
+    expect(q.moments[0].pos.C).toEqual(p.moments[0].pos.C);
+    expect(q.moments[2].pos.C).toEqual([50, 40]);
   });
 });

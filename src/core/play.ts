@@ -125,6 +125,62 @@ export function lineup5v5(p: Play): Play {
   return { ...p, home, away, role: home.includes(p.role) ? p.role : 'C', moments: [m], versions: [] };
 }
 
+/**
+ * Replace moment i and carry the change forward. A later move, or a version,
+ * that still had the old value for a player (they had not been moved there yet)
+ * takes the new value. The carry stops for that player at the first later
+ * move where the coach put them somewhere else. The puck and facing work the
+ * same way.
+ */
+export function setMoment(p: Play, i: number, next: Moment): Play {
+  const old = p.moments[i];
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const moments = p.moments.slice();
+  moments[i] = next;
+  const later = moments.slice(i + 1).map((m) => ({ ...m, pos: { ...m.pos }, face: m.face ? { ...m.face } : undefined }));
+  const versions = p.versions.map((v) => ({ ...v, moment: { ...v.moment, pos: { ...v.moment.pos }, face: v.moment.face ? { ...v.moment.face } : undefined } }));
+
+  // Walk forward through the later moves; if every one still matched, carry into each version too.
+  const carry = (matches: (m: Moment) => boolean, apply: (m: Moment) => void) => {
+    for (const m of later) {
+      if (!matches(m)) return;
+      apply(m);
+    }
+    for (const v of versions) if (matches(v.moment)) apply(v.moment);
+  };
+  const ids = new Set([...Object.keys(old.pos), ...Object.keys(next.pos)]);
+  for (const id of ids) {
+    if (same(old.pos[id], next.pos[id]) || !next.pos[id]) continue;
+    carry((m) => same(m.pos[id], old.pos[id]), (m) => (m.pos[id] = [...next.pos[id]] as XY));
+  }
+  if (!same(old.puck, next.puck)) carry((m) => same(m.puck, old.puck), (m) => (m.puck = next.puck ? { ...next.puck } : null));
+  const faceIds = new Set([...Object.keys(old.face ?? {}), ...Object.keys(next.face ?? {})]);
+  for (const id of faceIds) {
+    const a = old.face?.[id];
+    const b = next.face?.[id];
+    if (a === b) continue;
+    carry(
+      (m) => m.face?.[id] === a,
+      (m) => {
+        const f = { ...(m.face ?? {}) };
+        if (b === undefined) delete f[id];
+        else f[id] = b;
+        m.face = f;
+      },
+    );
+  }
+  const clean = (m: Moment): Moment => {
+    if (m.face && Object.keys(m.face).length) return m;
+    const { face: _unused, ...rest } = m;
+    return rest;
+  };
+  return {
+    ...p,
+    moments: [...moments.slice(0, i + 1), ...later.map(clean)],
+    versions: versions.map((v) => ({ ...v, moment: clean(v.moment) })),
+  };
+}
+
 /** Drop anything on the ice that is not on the roster: stray positions and a puck held by nobody. */
 export function tidyPlay(p: Play): Play {
   const roster = new Set([...p.home, ...p.away]);

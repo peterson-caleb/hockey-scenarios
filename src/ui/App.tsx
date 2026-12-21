@@ -53,9 +53,6 @@ export function App() {
           <button className={mode === 'build' || mode === 'advanced' ? 'on' : ''} onClick={() => setMode('build')}>
             Build
           </button>
-          <button className={mode === 'bench' ? 'on' : ''} onClick={() => setMode('bench')}>
-            Bench
-          </button>
         </nav>
         <button className="gear" onClick={() => setShowSettings((v) => !v)} aria-expanded={showSettings} aria-label="Coach settings" title="Coach settings">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -157,6 +154,16 @@ export function App() {
               Export drill
             </button>
             <CopyButton data={() => drill} label="Copy drill JSON" />
+            <button
+              className="ghost small"
+              onClick={() => {
+                setMode('bench');
+                setShowSettings(false);
+              }}
+              title="Developer tool: force a version, scrub the play, check grading"
+            >
+              Testing bench
+            </button>
 
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
           </div>

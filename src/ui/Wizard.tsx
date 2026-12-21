@@ -12,6 +12,7 @@ import {
   type Moment,
   type Play,
   tidyPlay,
+  setMoment,
   lineup5v5,
   type TargetSize,
   type Version,
@@ -125,13 +126,13 @@ export function Wizard({
 
   // Which moment the rink is editing, and the one before it for ghosts.
   const editing: { m: Moment; prev: Moment | null; set: (m: Moment) => Play } | null = (() => {
-    if (step === 1) return { m: p.moments[0], prev: null, set: (m) => ({ ...p, moments: [m, ...p.moments.slice(1)] }) };
+    if (step === 1) return { m: p.moments[0], prev: null, set: (m) => setMoment(p, 0, m) };
     if (step === 2) {
       const i = Math.min(mi, p.moments.length - 1);
       return {
         m: p.moments[i],
         prev: i > 0 ? p.moments[i - 1] : null,
-        set: (m) => ({ ...p, moments: p.moments.map((x, j) => (j === i ? m : x)) }),
+        set: (m) => setMoment(p, i, m),
       };
     }
     if ((step === 3 || step === 4 || step === 5) && version)
@@ -476,7 +477,7 @@ export function Wizard({
   const role = p.role;
   const head: Record<Step, [string, string]> = {
     1: ['Who is on the ice?', 'Add the players you need and drag them to where the play starts. Add the puck, then drag it to a spot or drop it on a player to give it to them.'],
-    2: ['What happens before the freeze?', 'Drag players to where they skate next. To pass, tap the player with the puck and pick who gets it. Add a move for each step, and stop just before the moment the kid has to decide.'],
+    2: ['Now make it happen', 'Everyone starts where you put them. Drag only the players who move. To pass, tap the player with the puck and pick who gets it. Add another move if the play needs more steps, and stop just before the kid has to decide.'],
     3: ['What could happen next?', 'Make one version for each thing that can happen, for example who gets the puck. The kid sees one version each rep.'],
     4: [`Where should ${role} skate?`, `In each version, tap the spot where ${role} should go. Then write what the kid hears.`],
     5: ['Name it and try it', 'Give it a name, check the words the kid hears, then play it.'],
@@ -683,10 +684,18 @@ export function Wizard({
 
           {step === 2 && (
             <>
+              <div className="chips">
+                {ids.map((id) => (
+                  <button key={id} className={`pchip ${p.home.includes(id) ? 'home' : 'away'}${sel === id ? ' sel' : ''}`} onClick={() => setSel(id)}>
+                    {id}
+                    {id === p.role && <span className="you">kid</span>}
+                  </button>
+                ))}
+              </div>
               <p className="small">
-                Faint dashed circles show where everyone was one move earlier. Timing is automatic, about {AUTO_FT_PER_S} ft per second. Use Slower or Faster if a move looks wrong.
+                The dashed circles show where each player was before this move. If you go back and change an earlier move, later moves update for anyone you haven't moved since.
               </p>
-              <p className="muted small">Moves here play the same way every rep. The play freezes after the last move, once the next step shows what happens.</p>
+              <p className="muted small">Timing is automatic, about {AUTO_FT_PER_S} ft per second. Use Slower or Faster if a move looks wrong.</p>
             </>
           )}
 
