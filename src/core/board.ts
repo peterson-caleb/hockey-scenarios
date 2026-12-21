@@ -1,6 +1,7 @@
 import { autoDuration, LINEUP } from './play';
-import { RINK_PRESETS } from './rink';
-import type { Drill, Frame, PuckState, XY } from './types';
+import { cornerRadius, RINK_PRESETS, roundedEnds } from './rink';
+import { pathLength, pointAlong } from './timeline';
+import type { Drill, Frame, PuckState, Rink, XY } from './types';
 
 // The coach board: a whiteboard you drive live in front of the team. A board
 // is a cast of players and a line of steps (pictures). Playing a line skates
@@ -29,6 +30,8 @@ export interface Step {
   marks: Mark[];
   caption: string;
   durMs: number | null;
+  /** Where the puck goes on its way to this step's spot, such as off the boards on a bank pass. */
+  puckVia?: XY;
 }
 export type LineKey = 'play' | 'right';
 /** Half ice, our end to their blue line, or the whole rink. */
@@ -128,17 +131,115 @@ function puckSpot(s: Step): XY | null {
   return s.puck.xy ?? null;
 }
 
-/** Puck flight time in ms when the puck changes hands or spots between two steps, else 0. */
-export function puckFlightMs(prev: Step, s: Step): number {
+/** True when a skater who ends a step holding a loose puck got there on their own feet. */
+function skatesToIt(prev: Step, s: Step): boolean {
   const a = prev.puck;
   const b = s.puck;
-  if (!a || !b) return 0;
-  if (a.holder && a.holder === b.holder) return 0;
-  if (!a.holder && b.holder) return 0; // pickup: the skater goes to the puck
-  const from = a.holder ? prev.pos[a.holder] : a.xy;
+  if (!a?.xy || !b?.holder || s.puckVia) return false;
+  const p0 = prev.pos[b.holder];
+  const p1 = s.pos[b.holder];
+  if (!p0 || !p1) return false;
+  // Close to the puck at the end, or skated past it on the way.
+  return dist(p1, a.xy) <= PICKUP_FT || segDistance(a.xy, p0, p1) <= PICKUP_FT;
+}
+function segDistance(p: XY, a: XY, b: XY) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const l2 = dx * dx + dy * dy;
+  const f = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+  return dist(p, [a[0] + dx * f, a[1] + dy * f]);
+}
+
+export interface PassLine {
+  /** pass: to a player, arriving as they reach their spot. loose: to open ice or the boards, leaving at once. */
+  kind: 'pass' | 'loose';
+  from: XY;
+  via?: XY;
+  to: XY;
+}
+/** How the puck moves into step k from step k minus 1, in still positions. Null when it is carried, picked up or not moving. */
+export function passLine(steps: Step[], k: number): PassLine | null {
+  if (k <= 0 || k >= steps.length) return null;
+  const prev = steps[k - 1];
+  const s = steps[k];
+  const a = prev.puck;
+  const b = s.puck;
+  if (!a || !b) return null;
+  if (a.holder && a.holder === b.holder) return null;
+  if (skatesToIt(prev, s)) return null;
   const to = puckSpot(s);
-  if (!from || !to) return 0;
-  return (dist(from, to) / PUCK_FT_PER_S) * 1000;
+  if (!to) return null;
+  if (b.holder) {
+    // A pass leaves late, so draw it from where the passer ends the step.
+    const from = a.holder ? s.pos[a.holder] ?? prev.pos[a.holder] : a.xy;
+    return from ? { kind: 'pass', from, via: s.puckVia, to } : null;
+  }
+  const from = a.holder ? prev.pos[a.holder] : a.xy;
+  if (!from || (dist(from, to) < 1 && !s.puckVia)) return null;
+  return { kind: 'loose', from, via: s.puckVia, to };
+}
+const lineLength = (l: PassLine) => pathLength(l.via ? [l.from, l.via, l.to] : [l.from, l.to]);
+
+/** Plain words for what the puck does into step k, for the step cards. */
+export function puckNote(steps: Step[], k: number, label: (id: string) => string): string {
+  if (k <= 0 || k >= steps.length) return '';
+  const prev = steps[k - 1];
+  const s = steps[k];
+  const a = prev.puck;
+  const b = s.puck;
+  if (!b) return '';
+  if (!a) return b.holder ? `${label(b.holder)} has it` : '';
+  if (a.holder && a.holder === b.holder) return '';
+  if (b.holder && skatesToIt(prev, s)) return `${label(b.holder)} picks it up`;
+  const l = passLine(steps, k);
+  if (!l) return '';
+  const bank = l.via && !!s.puckVia;
+  if (b.holder) {
+    const who = a.holder ? label(a.holder) : 'Loose puck';
+    return `${who} ${bank ? 'banks it' : 'passes'} to ${label(b.holder)}`;
+  }
+  const who = a.holder ? label(a.holder) : 'Puck';
+  return `${who} ${bank ? 'rims it' : a.holder ? 'dumps it' : 'slides'}`;
+}
+
+/** Puck flight time in ms when the puck changes hands or spots between two steps, else 0. */
+export function puckFlightMs(prev: Step, s: Step): number {
+  const l = passLine([prev, s], 1);
+  return l ? (lineLength(l) / PUCK_FT_PER_S) * 1000 : 0;
+}
+
+/** A point within `within` ft of real boards moves onto them, 1 ft in, so a bank reads as a bank. */
+export function snapToBoards(rink: Rink, p: XY, within = 5): { xy: XY; boards: boolean } {
+  const W = rink.widthFt;
+  const L = rink.lengthFt;
+  const r = cornerRadius(rink);
+  const ends = roundedEnds(rink);
+  const IN = 1;
+  const corner = (cy: number): { xy: XY; boards: boolean } | null => {
+    const cx = p[0] < r ? r : p[0] > W - r ? W - r : null;
+    if (cx === null) return null;
+    const d = dist(p, [cx, cy]);
+    if (d < 0.01) return { xy: p, boards: false };
+    if (r - d > within) return { xy: p, boards: false };
+    const f = (r - IN) / d;
+    return { xy: [cx + (p[0] - cx) * f, cy + (p[1] - cy) * f], boards: true };
+  };
+  if (ends.top && p[1] < r) {
+    const c = corner(r);
+    if (c) return c;
+  }
+  if (ends.bottom && p[1] > L - r) {
+    const c = corner(L - r);
+    if (c) return c;
+  }
+  const options: [number, XY][] = [
+    [p[0], [IN, p[1]]],
+    [W - p[0], [W - IN, p[1]]],
+  ];
+  if (ends.top) options.push([p[1], [p[0], IN]]);
+  if (ends.bottom) options.push([L - p[1], [p[0], L - IN]]);
+  options.sort((x, y) => x[0] - y[0]);
+  return options[0][0] <= within ? { xy: options[0][1], boards: true } : { xy: p, boards: false };
 }
 
 export function stepDuration(prev: Step, s: Step): number {
@@ -268,12 +369,13 @@ export function boardPuck(
   if (!b) return null;
   if (!a) return t >= t1 ? still(steps[k + 1], t) : null;
   if (a.holder && a.holder === b.holder) return still(steps[k + 1], t);
-  if (!a.holder && a.xy && b.holder) {
+  const span = Math.max(1, t1 - t0);
+  if (!a.holder && a.xy && b.holder && skatesToIt(steps[k], steps[k + 1])) {
     // Pickup: the puck waits for the skater.
     const start = a.xy;
     let tp = t1;
     for (let i = 0; i <= 40; i++) {
-      const ms = t0 + ((t1 - t0) * i) / 40;
+      const ms = t0 + (span * i) / 40;
       const p = boardActors(steps, times, [b.holder], ms)[b.holder];
       if (p && dist(p, start) <= PICKUP_FT) {
         tp = ms;
@@ -286,21 +388,30 @@ export function boardPuck(
     if (!p) return { xy: start, holder: null };
     return t - tp >= grab ? { xy: p, holder: b.holder } : { xy: lerp(start, p, (t - tp) / grab), holder: null };
   }
-  const from = a.holder ? on(a.holder, t0) : a.xy ?? null;
-  if (!from) return still(steps[k + 1], t);
-  const span = t1 - t0;
+  const via = steps[k + 1].puckVia;
+  const path = (from: XY, to: XY): XY[] => (via ? [from, via, to] : [from, to]);
   if (b.holder) {
-    // Lead the receiver: aim where they will be when the puck gets there.
-    let fly = (dist(from, on(b.holder, t0) ?? from) / PUCK_FT_PER_S) * 1000;
-    for (let i = 0; i < 3; i++) fly = Math.min(span, (dist(from, on(b.holder, t0 + fly) ?? from) / PUCK_FT_PER_S) * 1000);
-    fly = Math.max(1, Math.min(span, fly));
-    if (t >= t0 + fly) return still(steps[k + 1], t);
-    const to = on(b.holder, t0 + fly) ?? from;
-    return { xy: lerp(from, to, (t - t0) / fly), holder: null };
+    // Pass: timed so the puck and the receiver meet at the receiver's spot as the step ends.
+    const to = on(b.holder, t1);
+    if (!to) return still(steps[k + 1], t);
+    let release = t0;
+    let from: XY = a.holder ? on(a.holder, t0) ?? to : a.xy ?? to;
+    for (let i = 0; i < 3; i++) {
+      const fly = Math.min(span, (pathLength(path(from, to)) / PUCK_FT_PER_S) * 1000);
+      release = t1 - fly;
+      from = a.holder ? on(a.holder, release) ?? from : a.xy ?? from;
+    }
+    if (t >= t1) return still(steps[k + 1], t);
+    if (t < release) return a.holder ? { xy: on(a.holder, t) ?? from, holder: a.holder } : { xy: from, holder: null };
+    return { xy: pointAlong(path(from, to), (t - release) / Math.max(1, t1 - release)), holder: null };
   }
+  // Dump, rim or chip to open ice: leaves at once and waits there.
+  const from = a.holder ? on(a.holder, t0) : a.xy ?? null;
   const to = b.xy ?? from;
-  const fly = Math.max(1, Math.min(span, (dist(from, to) / PUCK_FT_PER_S) * 1000));
-  return t >= t0 + fly ? { xy: to, holder: null } : { xy: lerp(from, to, (t - t0) / fly), holder: null };
+  if (!from || !to) return still(steps[k + 1], t);
+  const pts = path(from, to);
+  const fly = Math.max(1, Math.min(span, (pathLength(pts) / PUCK_FT_PER_S) * 1000));
+  return t >= t0 + fly ? { xy: to, holder: null } : { xy: pointAlong(pts, (t - t0) / fly), holder: null };
 }
 
 export function lineTrack(steps: Step[]): Frame[] {
@@ -368,6 +479,7 @@ export function setStep(b: Board, line: LineKey, i: number, next: Step): Board {
 export function addStepAfter(b: Board, line: LineKey, i: number): Board {
   const steps = getLine(b, line).slice();
   const s = clone(steps[i]);
+  delete s.puckVia;
   steps.splice(i + 1, 0, { ...s, marks: [], caption: '', durMs: null });
   return withLine(b, line, steps);
 }

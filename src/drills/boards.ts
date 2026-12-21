@@ -39,8 +39,9 @@ const race = step(
 const pinned = { G: [42.5, 13], D1: [72, 9], D2: [20, 5], LW: [10, 32], RW: [76, 40], F1: [75, 10], F2: [64, 30], F3: [40, 50], D3: [25, 96], D4: [60, 96] } as Record<string, XY>;
 const wrong = step({ ...pinned, C: [60, 28] }, { holder: 'D2' }, 'D1 moves it behind the net to D2. Where did C go?', {
   marks: [{ id: 'm1', kind: 'circle', color: 'red', pts: [[60, 28], [64, 28]] }],
+  puckVia: [42.5, 1],
 });
-const right = step({ ...pinned, C: [28, 24] }, { holder: 'D2' }, 'C follows the puck and swings low on D2’s side.');
+const right = step({ ...pinned, C: [28, 24] }, { holder: 'D2' }, 'C follows the puck and swings low on D2’s side.', { puckVia: [42.5, 1] });
 const out = step(
   { G: [42.5, 13], D1: [70, 18], D2: [22, 8], LW: [10, 46], C: [26, 38], RW: [70, 46], F1: [70, 16], F2: [56, 30], F3: [44, 46], D3: [25, 98], D4: [60, 98] },
   { holder: 'C' },

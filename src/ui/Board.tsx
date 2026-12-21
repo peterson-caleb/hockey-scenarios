@@ -5,6 +5,9 @@ import {
   boardActors,
   boardDrill,
   boardPuck,
+  passLine,
+  puckNote,
+  snapToBoards,
   holdMs,
   getLine,
   labelsOf,
@@ -148,6 +151,7 @@ type Act =
   | { kind: 'player'; id: string; start: XY; moved: boolean }
   | { kind: 'puck'; start: XY; moved: boolean }
   | { kind: 'turn'; id: string }
+  | { kind: 'via'; mid: XY; moved: boolean }
   | { kind: 'draw' };
 
 export function Board() {
@@ -289,6 +293,11 @@ export function Board() {
         })()
       : null;
 
+  // The puck's path into this step, with a dot to bend it off the boards.
+  const pline = editable && tool === 'move' ? passLine(shownSteps, i) : null;
+  const pmid: XY | null = pline ? [(pline.from[0] + pline.to[0]) / 2, (pline.from[1] + pline.to[1]) / 2] : null;
+  const bend: XY | null = pline ? pline.via ?? pmid : null;
+
   const onPointer = (kind: 'down' | 'move' | 'up', p: XY) => {
     if (!editable) {
       if (kind === 'down' && effTab === 'compare') say('Compare only shows. Pick What happened or Right way to change things.');
@@ -328,6 +337,12 @@ export function Board() {
         const a = actors[id];
         if (a && dist(a, p) < hd) [hit, hd] = [id, dist(a, p)];
       }
+      // The bend dot wins only when it is the closest thing under the finger.
+      if (bend && pmid && dist(bend, p) < 2.4 && dist(bend, p) < hd && !(puck && dist(puck.xy, p) < dist(bend, p))) {
+        act.current = { kind: 'via', mid: pmid, moved: false };
+        setLive(clone(cur));
+        return;
+      }
       if (puck && dist(puck.xy, p) < PUCK_HIT_FT && dist(puck.xy, p) <= hd) {
         act.current = { kind: 'puck', start: p, moved: false };
         setLive(clone(cur));
@@ -358,6 +373,11 @@ export function Board() {
         if (at && dist(at, p) > 1) setLive({ ...live, face: { ...(live.face ?? {}), [a.id]: Math.round(angleTo(at, p) / 5) * 5 % 360 } });
         return;
       }
+      if (a.kind === 'via') {
+        a.moved = true;
+        setLive({ ...live, puckVia: r1(snapToBoards(drill.rink, p).xy) });
+        return;
+      }
       if (!a.moved && dist(a.start, p) < 0.8) return;
       a.moved = true;
       if (a.kind === 'player') setLive({ ...live, pos: { ...live.pos, [a.id]: r1(p) } });
@@ -379,6 +399,17 @@ export function Board() {
     setLive(null);
     if (!s) return;
     if (a.kind === 'turn') return put(s);
+    if (a.kind === 'via') {
+      if (!a.moved) return say(pline?.kind === 'pass' ? 'Drag this dot onto the boards to make it a bank pass.' : 'Drag this dot onto the boards to make it a rim.');
+      const snap = snapToBoards(drill.rink, p);
+      if (!snap.boards && dist(p, a.mid) < 3) {
+        const { puckVia: _, ...rest } = s;
+        return put(rest);
+      }
+      if (!insideBoards(drill.rink, snap.xy)) return say('Keep the puck inside the boards.');
+      put(s);
+      return say(snap.boards ? (pline?.kind === 'pass' ? 'Bank pass. It meets the player as the step ends.' : 'Rim. The puck runs off the boards.') : 'The puck curves through that spot. Drag the dot back to the middle to straighten it.');
+    }
     if (a.kind === 'player') {
       if (!a.moved) {
         setSel(a.id);
@@ -397,14 +428,16 @@ export function Board() {
       const at = s.pos[id];
       if (at && dist(at, p) < td) [to, td] = [id, dist(at, p)];
     }
+    const { puckVia: _, ...fresh } = s;
     if (to) {
       const from = cur.puck?.holder;
-      put({ ...s, puck: { holder: to } });
-      if (from && from !== to) say(`${labels[from]} to ${labels[to]}. Press Play or Next to see the pass from the last step.`);
+      put({ ...fresh, puck: { holder: to } });
+      if (from && from !== to) say(`${labels[from]} to ${labels[to]}. The puck gets there as ${labels[to]} does. Drag the dot on the pass line onto the boards to bank it.`);
       return;
     }
     if (!insideBoards(drill.rink, p)) return say('Keep the puck inside the boards.');
-    put({ ...s, puck: { xy: r1(p) } });
+    put({ ...fresh, puck: { xy: r1(p) } });
+    if (i > 0 && passLine([shownSteps[i - 1], { ...fresh, puck: { xy: r1(p) } }], 1)) say('Dump. The puck leaves as the step starts. Drag the dot on its path onto the boards to make it a rim.');
   };
 
   // ---------- keyboard ----------
@@ -498,6 +531,19 @@ export function Board() {
   const marks = anim === null && effTab !== 'compare' ? cur.marks : [];
   const overlay = (
     <g pointerEvents="none">
+      {pline && bend && (
+        <g>
+          <polyline
+            points={(pline.via ? [pline.from, pline.via, pline.to] : [pline.from, pline.to]).map((q) => q.join(',')).join(' ')}
+            fill="none"
+            stroke="#111"
+            strokeOpacity={0.55}
+            strokeWidth={0.35}
+            strokeDasharray="1 0.7"
+          />
+          <circle cx={bend[0]} cy={bend[1]} r={1.3} fill={pline.via ? '#1c7ed6' : '#fff'} stroke="#1c7ed6" strokeWidth={0.4} />
+        </g>
+      )}
       {marks.map((m) => (
         <MarkShape key={m.id} m={m} />
       ))}
@@ -510,6 +556,9 @@ export function Board() {
           <line x1={selPos[0]} y1={selPos[1]} x2={handle[0]} y2={handle[1]} stroke="#e8590c" strokeWidth={0.35} strokeDasharray="0.8 0.5" />
           <circle cx={handle[0]} cy={handle[1]} r={1.5} fill="#e8590c" stroke="#fff" strokeWidth={0.35} />
         </g>
+      )}
+      {puck?.holder && actors[puck.holder] && (
+        <circle cx={actors[puck.holder]![0]} cy={actors[puck.holder]![1]} r={3.7} fill="none" stroke="#111" strokeWidth={0.4} strokeDasharray="1.2 0.6" />
       )}
       {sel && selPos && editable && tool === 'move' && <circle cx={selPos[0]} cy={selPos[1]} r={4.3} fill="none" stroke="#e8590c" strokeWidth={0.45} />}
     </g>
@@ -530,6 +579,9 @@ export function Board() {
   );
 
   const caption = anim === null ? cur.caption : shownSteps[Math.floor(anim)]?.caption;
+  // What the puck does on the step now playing, or the one just reached.
+  const into = anim === null ? i : Math.min(count - 1, Math.floor(anim) + 1);
+  const puckSays = effTab === 'compare' ? '' : puckNote(shownSteps, into, (id) => labels[id] ?? id);
   const stepLabel = `Step ${(anim === null ? i : Math.floor(anim)) + 1} of ${count}`;
 
   const lineTabs = (
@@ -645,8 +697,9 @@ export function Board() {
           {effTab === 'compare' && <span className="bd-badge compare">Red outline: where they were. Arrow: where they should be.</span>}
           {note && <div className="toast">{note}</div>}
         </div>
-        <div className={`bd-caption${caption ? '' : ' empty'}`} aria-live="polite">
-          {caption || ' '}
+        <div className={`bd-caption${caption || puckSays ? '' : ' empty'}`} aria-live="polite">
+          {puckSays && <span className="bd-puck">{puckSays}</span>}
+          {caption || (puckSays ? '' : ' ')}
         </div>
         {nav}
         <div className="bd-strip">
@@ -656,6 +709,7 @@ export function Board() {
             return (
               <button key={k} className={`card${k === i ? ' on' : ''}`} onClick={() => go(k)}>
                 <b>Step {k + 1}</b>
+                {effTab !== 'compare' && <span className="small puck-note">{k === 0 ? (s.puck?.holder ? `${labels[s.puck.holder]} has the puck` : '') : puckNote(steps, k, (id) => labels[id] ?? id)}</span>}
                 <span className="muted small">{effTab === 'compare' ? (miss ? `${miss} out of place` : 'All good') : s.caption || (s.marks.length ? `${s.marks.length} drawing${s.marks.length > 1 ? 's' : ''}` : ' ')}</span>
               </button>
             );
@@ -781,7 +835,11 @@ export function Board() {
             <h3>How it works</h3>
             <ul className="small">
               <li>Drag a player to move them. Tap one to turn or rename them.</li>
-              <li>Drag the puck onto a player to give it to them. Add a step first and Play shows the pass.</li>
+              <li>A dashed ring marks who has the puck. Each step card says how the puck moved.</li>
+              <li>Drag the puck onto a player to pass. The puck gets there as they do, at the end of the step.</li>
+              <li>Drag the puck to open ice to dump it. It leaves as the step starts.</li>
+              <li>To pick up a loose puck, skate a player within 4 ft of it, then drag the puck onto them. Play shows them take it as they arrive.</li>
+              <li>A dashed line shows the puck's path. Drag its dot onto the boards for a bank pass or a rim.</li>
               <li>+ Step saves the next picture. Next and Back walk through them, so you can stop and ask.</li>
               <li>Pen, Arrow, Circle and X draw on the step you are on.</li>
               <li>Keys: arrows step, space plays, Esc leaves Present.</li>

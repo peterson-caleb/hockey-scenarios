@@ -296,3 +296,5 @@ body.presenting .topbar, body.presenting .settings { display: none; }
 .board.present .bd-side, .board.present .bd-strip, .board.present .bd-callout { display: none; }
 .board.present .bd-rink { flex: 1 1 0; height: auto; min-height: 0; }
 .board.present .bd-caption { font-size: clamp(18px, 2.6vw, 34px); }
+.bd-strip .card .puck-note { color: #1c7ed6; }
+.bd-caption .bd-puck { display: inline-block; margin-right: 10px; padding: 1px 8px; border-radius: 999px; background: #e7f1fb; color: #1c7ed6; font-size: 0.85em; font-weight: 700; vertical-align: 1px; }

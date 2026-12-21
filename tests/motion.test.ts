@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addStepAfter, boardActors, boardPuck, holdMs, newBoard, PUCK_FT_PER_S, setStep, stepTimes, type Step } from '../src/core/board';
+import { addStepAfter, boardActors, boardDrill, boardPuck, holdMs, newBoard, passLine, PUCK_FT_PER_S, setStep, snapToBoards, stepTimes, type Step } from '../src/core/board';
 import type { XY } from '../src/core/types';
 
 const two = (edit: (a: Step, b: Step) => [Step, Step]) => {
@@ -11,16 +11,77 @@ const two = (edit: (a: Step, b: Step) => [Step, Step]) => {
 };
 
 describe('board motion', () => {
-  it('a pass travels at puck speed, not over the whole step', () => {
+  it('a pass travels at puck speed and meets the receiver as the step ends', () => {
     const steps = two((a, b) => [{ ...a, puck: { holder: 'D1' } }, { ...b, puck: { holder: 'D2' } }]);
     const times = stepTimes(steps);
     // D1 (60,55) to D2 (25,55) is 35 ft: 35 ft / 35 ft/s = 1000 ms, plus 300 ms = 1300 ms.
     expect(PUCK_FT_PER_S).toBe(35);
     expect(times[1]).toBe(1300);
-    const mid = boardPuck(steps, times, 500);
+    // Release at 1300 ms - 1000 ms = 300 ms, so D1 still has it at 200 ms.
+    expect(boardPuck(steps, times, 200)?.holder).toBe('D1');
+    const mid = boardPuck(steps, times, 800);
     expect(mid?.holder).toBeNull();
     expect(mid!.xy[0]).toBeCloseTo(42.5, 0);
-    expect(boardPuck(steps, times, 1050)?.holder).toBe('D2');
+    expect(boardPuck(steps, times, 1300)?.holder).toBe('D2');
+  });
+
+  it('a pass to a moving player lands where they end the step', () => {
+    const steps = two((a, b) => [
+      { ...a, puck: { holder: 'D1' } },
+      { ...b, pos: { ...b.pos, C: [42.5, 100] }, puck: { holder: 'C' } },
+    ]);
+    const times = stepTimes(steps);
+    const end = times[1];
+    const before = boardPuck(steps, times, end - 30)!;
+    expect(before.holder).toBeNull();
+    expect(Math.hypot(before.xy[0] - 42.5, before.xy[1] - 100)).toBeLessThan(2);
+  });
+
+  it('a bank pass goes off the boards and meets the receiver in one step', () => {
+    const via: XY = [1, 60];
+    const steps = two((a, b) => [
+      { ...a, puck: { holder: 'D2' } },
+      { ...b, pos: { ...b.pos, C: [20, 90] }, puck: { holder: 'C' }, puckVia: via },
+    ]);
+    const times = stepTimes(steps);
+    // D2 (25,55) to (1,60) is 24.5 ft, then to C (20,90) is 35.5 ft: 60.0 ft / 35 ft/s = 1714 ms of flight.
+    const line = passLine(steps, 1)!;
+    expect(line.kind).toBe('pass');
+    expect(line.via).toEqual(via);
+    let near = Infinity;
+    for (let ms = 0; ms <= times[1]; ms += 10) {
+      const q = boardPuck(steps, times, ms)!;
+      near = Math.min(near, Math.hypot(q.xy[0] - via[0], q.xy[1] - via[1]));
+    }
+    expect(near).toBeLessThan(1);
+    expect(boardPuck(steps, times, times[1])?.holder).toBe('C');
+    const late = boardPuck(steps, times, times[1] - 20)!;
+    expect(Math.hypot(late.xy[0] - 20, late.xy[1] - 90)).toBeLessThan(1.5);
+  });
+
+  it('a puck left on the boards then passed on flies to the receiver, not waits', () => {
+    const steps = two((a, b) => [
+      { ...a, puck: { xy: [1, 60] } },
+      { ...b, pos: { ...b.pos, C: [20, 90] }, puck: { holder: 'C' } },
+    ]);
+    const times = stepTimes(steps);
+    expect(passLine(steps, 1)?.kind).toBe('pass');
+    const end = boardPuck(steps, times, times[1] - 20)!;
+    expect(Math.hypot(end.xy[0] - 20, end.xy[1] - 90)).toBeLessThan(1.5);
+  });
+
+  it('snaps a bend point onto real boards only', () => {
+    const half = boardDrill(newBoard('t')).rink;
+    expect(snapToBoards(half, [3, 50])).toEqual({ xy: [1, 50], boards: true });
+    expect(snapToBoards(half, [42.5, 3]).boards).toBe(true);
+    expect(snapToBoards(half, [42.5, 3]).xy[1]).toBeCloseTo(1, 5);
+    expect(snapToBoards(half, [30, 50]).boards).toBe(false);
+    // The bottom edge of the half view is the red line, not boards.
+    expect(snapToBoards(half, [42.5, 98]).boards).toBe(false);
+    // A corner point lands on the curve, 1 ft inside it.
+    const c = snapToBoards(half, [4, 4]);
+    expect(c.boards).toBe(true);
+    expect(c.xy[0]).toBeLessThan(10);
   });
 
   it('a dump gets to its spot early and sits there', () => {
