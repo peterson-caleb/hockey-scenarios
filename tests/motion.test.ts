@@ -129,7 +129,7 @@ describe('board motion', () => {
   });
 
   it('play holds on each step long enough to read its callout', () => {
-    expect(holdMs({ ...newBoard('t').play[0], caption: '' })).toBe(400);
+    expect(holdMs({ ...newBoard('t').play[0], caption: '' })).toBe(0);
     expect(holdMs({ ...newBoard('t').play[0], caption: 'Go' })).toBe(1200);
     // 40 characters: 500 ms + 40 x 40 ms = 2100 ms.
     expect(holdMs({ ...newBoard('t').play[0], caption: 'x'.repeat(40) })).toBe(2100);

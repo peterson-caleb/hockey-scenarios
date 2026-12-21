@@ -231,7 +231,7 @@ export function Board() {
     cancelAnimationFrame(raf.current);
     const target = Math.min(to, count - 1);
     if (target <= from) return;
-    const durs = times.map((tm, k) => (k < times.length - 1 ? Math.max(300, times[k + 1] - tm) : 1));
+    const durs = times.map((tm, k) => (k < times.length - 1 ? Math.max(100, times[k + 1] - tm) : 1));
     let pos = from;
     let last = performance.now();
     let hold = 0; // ms left to pause on a step reached mid play, so the callout can be read
@@ -727,6 +727,34 @@ export function Board() {
             />
           </label>
         )}
+        {effTab !== 'compare' &&
+          i > 0 &&
+          (() => {
+            const auto = Math.round((times[i] - times[i - 1]) / 100) * 100;
+            const ms = cur.durMs ?? auto;
+            const nudge = (d: number) => put({ ...cur, durMs: Math.min(4000, Math.max(200, Math.round((ms + d) / 100) * 100)) }, `dur${line}${i}`);
+            return (
+              <div className="bd-movetime">
+                <span className="bd-mt-label">Move into step {i + 1}</span>
+                <div className="bd-mt-row">
+                  <button className="secondary small" onClick={() => nudge(-100)} disabled={anim !== null || ms <= 200} aria-label="Shorter move">
+                    − 0.1 s
+                  </button>
+                  <b aria-live="polite">{(ms / 1000).toFixed(1)} s</b>
+                  <button className="secondary small" onClick={() => nudge(100)} disabled={anim !== null || ms >= 4000} aria-label="Longer move">
+                    + 0.1 s
+                  </button>
+                  {cur.durMs == null ? (
+                    <span className="muted small">Auto</span>
+                  ) : (
+                    <button className="ghost small" onClick={() => put({ ...cur, durMs: null }, `dur${line}${i}`)} disabled={anim !== null}>
+                      Back to auto
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
       </div>
 
       <aside className="bd-side">
@@ -841,6 +869,7 @@ export function Board() {
               <li>To pick up a loose puck, skate a player within 4 ft of it, then drag the puck onto them. Play shows them take it as they arrive.</li>
               <li>A dashed line shows the puck's path. Drag its dot onto the boards for a bank pass or a rim.</li>
               <li>+ Step saves the next picture. Next and Back walk through them, so you can stop and ask.</li>
+              <li>Move into step sets how long the move to that step takes. Play pauses on steps with a callout and runs straight through steps without one.</li>
               <li>Pen, Arrow, Circle and X draw on the step you are on.</li>
               <li>Keys: arrows step, space plays, Esc leaves Present.</li>
             </ul>

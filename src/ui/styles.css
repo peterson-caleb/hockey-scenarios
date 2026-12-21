@@ -298,3 +298,7 @@ body.presenting .topbar, body.presenting .settings { display: none; }
 .board.present .bd-caption { font-size: clamp(18px, 2.6vw, 34px); }
 .bd-strip .card .puck-note { color: #1c7ed6; }
 .bd-caption .bd-puck { display: inline-block; margin-right: 10px; padding: 1px 8px; border-radius: 999px; background: #e7f1fb; color: #1c7ed6; font-size: 0.85em; font-weight: 700; vertical-align: 1px; }
+.bd-movetime { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.bd-mt-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bd-mt-row button { min-height: 44px; min-width: 64px; }
+.bd-mt-row b { text-align: center; min-width: 4em; font-size: 16px; }

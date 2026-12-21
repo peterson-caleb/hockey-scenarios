@@ -248,10 +248,10 @@ export function stepDuration(prev: Step, s: Step): number {
   return Math.max(MIN_STEP_MS, autoDuration(prev.pos, s.pos), flight ? round100(flight + 300) : 0);
 }
 
-/** How long Play holds on a step before skating on: time to read its callout, or a short beat without one. */
+/** How long Play holds on a step before skating on: time to read its callout. Steps without one run straight through. */
 export function holdMs(s: Step | undefined): number {
   const c = s?.caption?.trim();
-  return c ? Math.min(4000, Math.max(1200, 500 + c.length * 40)) : 400;
+  return c ? Math.min(4000, Math.max(1200, 500 + c.length * 40)) : 0;
 }
 
 /** Time in ms at which each step is reached when the line plays from the start. */
