@@ -20,6 +20,8 @@ export const RINK_PRESETS: Record<string, { widthFt: number; lengthFt: number }>
   full: { widthFt: 85, lengthFt: 200 },
   half: { widthFt: 85, lengthFt: 100 },
   cross: { widthFt: 85, lengthFt: 65 },
+  /** Trial addition: our end through the neutral zone, 10 ft past their blue line (200 - 75 = 125 ft). */
+  breakout: { widthFt: 85, lengthFt: 135 },
 };
 
 export function cornerRadius(rink: Rink): number {
@@ -117,6 +119,17 @@ export function markings(rink: Rink): Markings {
   } else if (rink.view === 'half') {
     m.centerLine = ends.top ? L : 0;
     m.centerCircle = [cx, m.centerLine];
+  } else if (rink.view === 'breakout') {
+    // Distances from our end boards: red line at 100 ft, their blue line at 125 ft.
+    const at = (d: number) => (ends.top ? d : L - d);
+    const full = RINK_PRESETS.full.lengthFt;
+    m.centerLine = at(full / 2);
+    m.centerCircle = [cx, at(full / 2)];
+    const far = full - NHL.blueLineFt;
+    if (far < L) {
+      m.blueLines.push(at(far));
+      m.dots.push([cx - NHL.circleOffsetXFt, at(far - NHL.neutralDotFromBlueFt)], [cx + NHL.circleOffsetXFt, at(far - NHL.neutralDotFromBlueFt)]);
+    }
   }
   return m;
 }

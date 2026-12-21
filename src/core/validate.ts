@@ -56,7 +56,7 @@ export function validateDrill(raw: unknown): ValidationResult {
   const rink = d.rink;
   if (!isObj(rink)) err('rink', 'Required.');
   else {
-    if (!['full', 'half', 'cross'].includes(rink.view as string)) err('rink.view', 'Must be full, half or cross.');
+    if (!['full', 'half', 'cross', 'breakout'].includes(rink.view as string)) err('rink.view', 'Must be full, half, cross or breakout.');
     if (!(isNum(rink.widthFt) && rink.widthFt > 0)) err('rink.widthFt', 'Must be a positive number.');
     if (!(isNum(rink.lengthFt) && rink.lengthFt > 0)) err('rink.lengthFt', 'Must be a positive number.');
     if (!['top', 'bottom'].includes(rink.defend as string)) err('rink.defend', 'Must be top or bottom.');

@@ -78,7 +78,7 @@ export interface Branch {
   label?: string;
 }
 
-export type RinkView = 'full' | 'half' | 'cross';
+export type RinkView = 'full' | 'half' | 'cross' | 'breakout';
 
 export interface Rink {
   view: RinkView;

@@ -13,7 +13,9 @@ save steps with + Step and walk through them with Next, Back, Play or the
 arrow keys. Pen, Arrow, Circle and X draw on the current step. "Show the right
 way from step N" starts a second line of steps; Compare puts the two lines
 side by side and marks every player more than 5 ft from the right spot.
-Present hides everything but the rink and the controls. Labels only need to
+The Ice setting shows half ice, our end through their blue line (85 x 135
+ft, "To 2nd blue"), or the full rink. Present hides everything but the rink
+and the controls. Labels only need to
 be unique within a team. Boards autosave to `hst.board.v1` and save to
 `hst.boards.v1` in this browser.
 

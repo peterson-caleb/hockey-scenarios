@@ -31,11 +31,13 @@ export interface Step {
   durMs: number | null;
 }
 export type LineKey = 'play' | 'right';
+/** Half ice, our end to their blue line, or the whole rink. */
+export type BoardView = 'half' | 'breakout' | 'full';
 export interface Board {
   schema: 'board-1';
   id: string;
   title: string;
-  view: 'half' | 'full';
+  view: BoardView;
   players: BoardPlayer[];
   play: Step[];
   right: Step[] | null;
@@ -255,11 +257,12 @@ export function relabel(b: Board, id: string, label: string): Board | null {
   return { ...b, players: b.players.map((p) => (p.id === id ? { ...p, label: name } : p)) };
 }
 
-/** Switch half and full ice. Going to half ice pulls anyone past center back to the red line. */
-export function setView(b: Board, view: 'half' | 'full'): Board {
+/** Change how much ice shows. A smaller view pulls anyone past its far edge back onto the ice. */
+export function setView(b: Board, view: BoardView): Board {
   if (view === b.view) return b;
-  if (view === 'full') return { ...b, view };
-  const clamp = (p: XY): XY => [p[0], Math.min(p[1], 99)];
+  const maxY = RINK_PRESETS[view].lengthFt - 1;
+  if (RINK_PRESETS[view].lengthFt >= RINK_PRESETS[b.view].lengthFt) return { ...b, view };
+  const clamp = (p: XY): XY => [p[0], Math.min(p[1], maxY)];
   return eachStep({ ...b, view }, (s) => ({
     ...s,
     pos: Object.fromEntries(Object.entries(s.pos).map(([k, v]) => [k, clamp(v)])),

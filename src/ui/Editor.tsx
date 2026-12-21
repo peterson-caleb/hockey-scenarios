@@ -731,6 +731,7 @@ function RinkPicker({ drill, onChange }: { drill: Drill; onChange: (r: Drill['ri
       <option value="half">Half 85 x 100</option>
       <option value="full">Full 85 x 200</option>
       <option value="cross">Cross-ice 85 x 65</option>
+      <option value="breakout">To their blue line 85 x 135</option>
     </select>
   );
 }

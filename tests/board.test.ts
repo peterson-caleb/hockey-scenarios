@@ -16,6 +16,7 @@ import {
   stepTimes,
 } from '../src/core/board';
 import { facingKeys } from '../src/core/facing';
+import { insideBoards, markings } from '../src/core/rink';
 import { samplePuck } from '../src/core/timeline';
 import { EXAMPLE_BOARDS } from '../src/drills/boards';
 
@@ -115,5 +116,34 @@ describe('coach board', () => {
     const keys = facingKeys(d, lineTrack(ex.play), ex.players.map((p) => p.id));
     expect(keys).toHaveLength(4);
     expect(keys[1].face.D1).toBe(70);
+  });
+
+  it('the 2nd blue view shows our end through their blue line', () => {
+    const d = boardDrill({ ...newBoard('t'), view: 'breakout' });
+    expect(d.rink.lengthFt).toBe(135);
+    const m = markings(d.rink);
+    expect(m.blueLines.sort((a, b) => a - b)).toEqual([75, 125]);
+    expect(m.centerLine).toBe(100);
+    expect(m.goalLines).toEqual([11]);
+    expect(insideBoards(d.rink, [42.5, 134])).toBe(true);
+    expect(insideBoards(d.rink, [2, 134])).toBe(true);
+    expect(insideBoards(d.rink, [2, 2])).toBe(false);
+  });
+
+  it('switching to a smaller view pulls players back onto the ice', () => {
+    let b = setView(newBoard('t'), 'full');
+    b = setStep(b, 'play', 0, { ...b.play[0], pos: { ...b.play[0].pos, C: [40, 170] } });
+    expect(setView(b, 'breakout').play[0].pos.C).toEqual([40, 134]);
+    expect(setView(setView(b, 'breakout'), 'full').play[0].pos.C).toEqual([40, 134]);
+  });
+
+  it('the example right way reaches their blue line with everyone on the ice', () => {
+    const ex = EXAMPLE_BOARDS[0];
+    const d = boardDrill(ex);
+    expect(ex.view).toBe('breakout');
+    const last = ex.right![ex.right!.length - 1];
+    expect(last.puck?.holder).toBe('LW');
+    expect(last.pos.LW[1]).toBeGreaterThan(125);
+    for (const s of [...ex.play, ...ex.right!]) for (const [id, p] of Object.entries(s.pos)) expect(insideBoards(d.rink, p), id).toBe(true);
   });
 });

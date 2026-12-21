@@ -782,6 +782,9 @@ export function Board() {
               <button className={board.view === 'half' ? 'on' : ''} onClick={() => commit(setView(board, 'half'))}>
                 Half
               </button>
+              <button className={board.view === 'breakout' ? 'on' : ''} onClick={() => commit(setView(board, 'breakout'))} title="Our end through their blue line">
+                To 2nd blue
+              </button>
               <button className={board.view === 'full' ? 'on' : ''} onClick={() => commit(setView(board, 'full'))}>
                 Full
               </button>
