@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   addPlayer,
   addStepAfter,
+  boardActors,
   boardDrill,
+  boardPuck,
   getLine,
   labelsOf,
   lineTrack,
@@ -25,7 +27,6 @@ import {
 } from '../core/board';
 import { angleTo, facingKeys, puckOffsetFrom, sampleFacing } from '../core/facing';
 import { insideBoards } from '../core/rink';
-import { sampleActors, samplePuck } from '../core/timeline';
 import type { XY } from '../core/types';
 import { EXAMPLE_BOARDS } from '../drills/boards';
 import { Rink } from './Rink';
@@ -196,9 +197,10 @@ export function Board() {
     return k >= tm.length - 1 ? tm[tm.length - 1] : tm[k] + (tm[k + 1] - tm[k]) * f;
   };
   const t = timeAt(times, u);
-  const actors = sampleActors(track, ids, t);
+  const actors = boardActors(shownSteps, times, ids, t);
   const facing = sampleFacing(fkeys, ids, t);
-  const puck = samplePuck(track, t, puckOffsetFrom(fkeys, drill));
+  const stick = puckOffsetFrom(fkeys, drill);
+  const puck = boardPuck(shownSteps, times, t, (id, ms) => stick([0, 0], id, ms));
   const cur = shownSteps[i];
 
   // Compare: where the play line had each player, against the right way.
