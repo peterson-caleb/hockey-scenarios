@@ -4,8 +4,8 @@ import type { Drill, Frame, XY } from './types';
 // Trial extension: where each player is looking, in degrees on the rink
 // (0 = toward the right boards, 90 = toward the bottom of the screen).
 // A frame can set it per player in `face`. Anyone not set follows the auto
-// rule: the puck carrier looks where they are skating, everyone else looks at
-// the puck. Facing turns smoothly between frames along the shorter way round.
+// rule: a skater who is moving looks where they skate, anyone standing still
+// watches the puck, and the goalie always watches the puck. Facing turns smoothly between frames along the shorter way round.
 
 export type Facing = Record<string, number>;
 export interface FacingKey {
@@ -36,18 +36,29 @@ export function autoFace(
   puck: { xy: XY; holder: string | null } | null,
 ): number {
   const here = pos[id];
-  const moved = (a?: XY, b?: XY) => !!a && !!b && dist(a, b) > 1;
+  const moved = (a?: XY, b?: XY) => !!a && !!b && dist(a, b) > 3;
+  const travel = prev && moved(prev[id], here) ? angleTo(prev[id], here) : null;
+  const target = puck ? (puck.holder && pos[puck.holder] ? pos[puck.holder] : puck.xy) : null;
+  const atPuck = target && dist(here, target) > 0.5 ? angleTo(here, target) : null;
+  // The goalie always tracks the puck.
+  if (id === 'G' && atPuck !== null) return atPuck;
+  // A skater who just moved looks where they skated.
+  if (travel !== null) return travel;
+  // A carrier standing still looks where they are about to go, else up ice.
   if (puck?.holder === id) {
-    if (prev && moved(prev[id], here)) return angleTo(prev[id], here);
     if (next && moved(here, next[id])) return angleTo(here, next[id]);
     return upIce(drill, id);
   }
-  if (puck) {
-    const target = puck.holder && pos[puck.holder] ? pos[puck.holder] : puck.xy;
-    if (dist(here, target) > 0.5) return angleTo(here, target);
-  }
-  if (prev && moved(prev[id], here)) return angleTo(prev[id], here);
+  // Anyone else standing still watches the puck.
+  if (atPuck !== null) return atPuck;
   return upIce(drill, id);
+}
+
+/** Players whose facing the coach set anywhere in this track. */
+export function turnedIds(track: Frame[]): string[] {
+  const out = new Set<string>();
+  for (const f of track) for (const k of Object.keys(f.face ?? {})) out.add(k);
+  return [...out];
 }
 
 export function facingKeys(drill: Drill, track: Frame[], ids: string[]): FacingKey[] {

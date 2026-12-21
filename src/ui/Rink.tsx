@@ -28,6 +28,8 @@ export interface RinkProps {
   actors: Record<string, XY>;
   /** Degrees per actor; missing players face up ice. */
   facing?: Record<string, number>;
+  /** Players who show a sight cone. Others show only the point of the oval. */
+  cones?: string[];
   puck: PuckSample | null;
   highlight?: string[];
   zones?: ZoneDraw[];
@@ -222,7 +224,7 @@ export function Rink(p: RinkProps) {
             {hl && <circle r={ACTOR_R + 2.2} fill="none" stroke={COLORS.amber} strokeWidth={0.9} className="cue-ring" />}
             <g transform={`rotate(${(p.facing?.[id] ?? upIce(drill, id)).toFixed(1)})`}>
               {isRole && <ellipse rx={BODY_RX + 1.1} ry={BODY_RY + 1.1} fill="#fff" stroke={COLORS.teal} strokeWidth={0.8} className={p.pulseRole ? 'role-pulse' : undefined} />}
-              <polygon points={`${BODY_RX - 0.4},-1.1 ${BODY_RX + 7},-3.6 ${BODY_RX + 7},3.6 ${BODY_RX - 0.4},1.1`} fill={fill} opacity={0.16} />
+              {p.cones?.includes(id) && <polygon points={`${BODY_RX - 0.4},-1.1 ${BODY_RX + 7},-3.6 ${BODY_RX + 7},3.6 ${BODY_RX - 0.4},1.1`} fill={fill} opacity={0.18} />}
               <polygon points={`${BODY_RX + 1.5},0 ${BODY_RX - 0.4},-1.5 ${BODY_RX - 0.4},1.5`} fill={fill} />
               <ellipse rx={BODY_RX} ry={BODY_RY} fill={fill} stroke={home.has(id) ? 'none' : '#fff'} strokeWidth={home.has(id) ? 0 : 0.3} />
               {holder === id && <ellipse rx={BODY_RX + 0.45} ry={BODY_RY + 0.45} fill="none" stroke="#111" strokeWidth={0.35} />}

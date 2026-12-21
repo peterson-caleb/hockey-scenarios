@@ -7,7 +7,7 @@ import { summarize, type Attempt } from '../core/session';
 import { actorIds, buildTrack, frameDecorations, sampleActors, samplePuck, trackEnd } from '../core/timeline';
 import type { Drill, Frame, GradeResult, XY } from '../core/types';
 import { Rink } from './Rink';
-import { facingKeys, puckOffsetFrom, sampleFacing } from '../core/facing';
+import { facingKeys, puckOffsetFrom, sampleFacing, turnedIds } from '../core/facing';
 import { canSpeak, speak, type Settings } from './settings';
 import { GradeBadge } from './GradeBadge';
 import { useClock } from './useClock';
@@ -309,6 +309,7 @@ export function Player({ drill, settings, onAttempt }: { drill: Drill; settings:
               drill={oriented}
               actors={actors}
               facing={facing}
+              cones={[oriented.role, ...turnedIds(track)]}
               puck={puck}
               highlight={highlight}
               zones={zones}

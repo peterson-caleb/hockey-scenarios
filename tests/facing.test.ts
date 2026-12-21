@@ -30,6 +30,16 @@ describe('facing', () => {
     expect(keys[1].face.D1).toBe(0); // skated right
     expect(keys[1].face.C).toBeCloseTo(angleTo([40, 40], [70, 20]));
   });
+  it('a skater who moved looks where they skated, a goalie always watches the puck', () => {
+    const track: Frame[] = [
+      { ms: 0, xy: { C: [40, 60], G: [42.5, 13], D1: [60, 20] }, puck: { holder: 'D1' } },
+      { ms: 1000, xy: { C: [40, 40], G: [42.5, 13], D1: [60, 20] }, puck: { holder: 'D1' } },
+    ];
+    const keys = facingKeys(drill, track, ['C', 'G', 'D1']);
+    expect(keys[1].face.C).toBe(270); // skated up the screen, so looks up the screen
+    expect(keys[1].face.G).toBeCloseTo(angleTo([42.5, 13], [60, 20]));
+    expect(keys[0].face.C).toBeCloseTo(angleTo([40, 60], [60, 20])); // standing at the start: watches the puck
+  });
   it('a set facing wins over auto and blends between frames', () => {
     const track: Frame[] = [
       { ms: 0, xy: { C: [40, 40] }, face: { C: 0 } },

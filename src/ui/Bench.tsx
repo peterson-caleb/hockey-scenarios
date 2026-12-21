@@ -9,7 +9,7 @@ import type { Drill, XY } from '../core/types';
 import { parseDrillText, validateDrill } from '../core/validate';
 import { GradeBadge } from './GradeBadge';
 import { Rink, type ZoneDraw } from './Rink';
-import { facingKeys, puckOffsetFrom, sampleFacing } from '../core/facing';
+import { facingKeys, puckOffsetFrom, sampleFacing, turnedIds } from '../core/facing';
 import { useClock } from './useClock';
 
 const BRANCH_COLORS = ['#0e7c6b', '#7a4fd0', '#c46a0e', '#2b6cb0', '#b83280', '#2f855a', '#975a16', '#4a5568'];
@@ -135,6 +135,7 @@ export function Bench({
             drill={oriented}
             actors={actors}
             facing={facing}
+            cones={[oriented.role, ...turnedIds(track)]}
             puck={puck}
             zones={zones}
             probe={probe}

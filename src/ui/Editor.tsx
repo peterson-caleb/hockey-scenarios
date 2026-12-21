@@ -35,7 +35,7 @@ import type { CircleArea, Drill, Grade, RinkView, XY } from '../core/types';
 import { parseDrillText, validateDrill } from '../core/validate';
 import { CopyButton, download } from './Bench';
 import { COLORS, Rink, type ZoneDraw } from './Rink';
-import { facingKeys, puckOffsetFrom, sampleFacing } from '../core/facing';
+import { facingKeys, puckOffsetFrom, sampleFacing, turnedIds } from '../core/facing';
 import { useClock } from './useClock';
 import { STARTERS } from '../drills';
 
@@ -466,6 +466,7 @@ export function Editor({
             drill={d}
             actors={actors}
             facing={facing}
+            cones={[d.role, ...turnedIds(track)]}
             puck={puck}
             highlight={sel ? [sel] : undefined}
             zones={zones}

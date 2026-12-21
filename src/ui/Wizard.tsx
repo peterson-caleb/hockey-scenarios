@@ -24,7 +24,7 @@ import type { Drill, XY } from '../core/types';
 import { CopyButton } from './Bench';
 import { LIBRARY_KEY } from './Editor';
 import { COLORS, Rink, type ZoneDraw } from './Rink';
-import { angleTo, facingKeys, puckOffsetFrom, sampleFacing, stickOffset } from '../core/facing';
+import { angleTo, facingKeys, puckOffsetFrom, sampleFacing, stickOffset, turnedIds } from '../core/facing';
 import { useClock } from './useClock';
 
 type Step = 1 | 2 | 3 | 4 | 5;
@@ -101,6 +101,9 @@ export function Wizard({
   const [viRaw, setVi] = useState(0);
   const vi = Math.min(viRaw, Math.max(0, p.versions.length - 1)); // version index in steps 3 and 4
   const [sel, setSel] = useState<string | null>(null);
+  // Waiting for a tap that says where the puck goes: a pass, a dump, or a pickup.
+  const [aim, setAim] = useState<null | 'pass' | 'dump' | 'pickup'>(null);
+  useEffect(() => setAim(null), [step, mi, vi]);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [preview, setPreview] = useState<null | { track: ReturnType<typeof buildTrack> }>(null);
   const [showOpen, setShowOpen] = useState(false);
@@ -236,6 +239,29 @@ export function Wizard({
     }
     if (!editing) return;
     const m = editing.m;
+    if (kind === 'down' && aim) {
+      const holder = m.puck?.holder ?? null;
+      let who: string | null = null;
+      let bd = HIT_FT + 1;
+      for (const id of ids) {
+        const a = m.pos[id];
+        if (id !== holder && a && Math.hypot(a[0] - pt[0], a[1] - pt[1]) < bd) {
+          bd = Math.hypot(a[0] - pt[0], a[1] - pt[1]);
+          who = id;
+        }
+      }
+      if (who) {
+        giveTo(who, holder);
+        setAim(null);
+        return;
+      }
+      if (aim === 'pass' || aim === 'pickup') return say('Tap a player.', true);
+      if (!insideBoards(drill.rink, pt)) return say('Tap inside the boards.', true);
+      hist.commit(editing.set({ ...m, puck: { xy: r1(pt) } }));
+      say(holder ? `${holder} sends it there.` : 'The puck goes there.');
+      setAim(null);
+      return;
+    }
     if (kind === 'down') {
       if (step === 4) {
         if (!version) return;
@@ -406,6 +432,13 @@ export function Wizard({
     else if (p.home.includes(from) === p.home.includes(to)) say(`Pass from ${from} to ${to}.`);
     else say(`Turnover: ${to} takes it from ${from}.`);
   };
+  // The net on screen: top when we defend the top.
+  const netFront: XY = drill.rink.defend === 'bottom' ? [42.5, 87.5] : [42.5, 12.5];
+  const shoot = (holder: string) => {
+    if (!editing) return;
+    hist.commit(editing.set({ ...editing.m, puck: { xy: netFront } }));
+    say(`${holder} shoots on net.`);
+  };
   const setStartPuck = (pk: Moment['puck']) => {
     hist.commit({ ...p, moments: p.moments.map((m, i) => (i === 0 ? { ...m, puck: pk } : m)) });
     if (pk?.holder) say(`${pk.holder} has the puck.`);
@@ -480,7 +513,7 @@ export function Wizard({
   const role = p.role;
   const head: Record<Step, [string, string]> = {
     1: ['Who is on the ice?', 'Add the players you need and drag them to where the play starts. Add the puck, then drag it to a spot or drop it on a player to give it to them.'],
-    2: ['Now make it happen', 'Everyone starts where you put them. Drag only the players who move. To pass, tap the player with the puck and pick who gets it. Add another move if the play needs more steps, and stop just before the kid has to decide.'],
+    2: ['Now make it happen', 'Everyone starts where you put them. Drag only the players who move. To pass, dump or shoot, use the buttons under the rink. Add another move if the play needs more steps, and stop just before the kid has to decide.'],
     3: ['What could happen next?', 'Make one version for each thing that can happen, for example who gets the puck. The kid sees one version each rep.'],
     4: [`Where should ${role} skate?`, `In each version, tap the spot where ${role} should go. Then write what the kid hears.`],
     5: ['Name it and try it', 'Give it a name, check the words the kid hears, then play it.'],
@@ -600,6 +633,7 @@ export function Wizard({
               drill={drill}
               actors={shown}
               facing={facing}
+              cones={playing ? [p.role, ...turnedIds(preview!.track)] : [p.role, ...(sel ? [sel] : []), ...Object.keys(editing?.m.face ?? {})]}
               overlay={handleDraw}
               puck={puck}
               highlight={sel && step <= 3 ? [sel] : undefined}
@@ -610,8 +644,50 @@ export function Wizard({
               underlay={ghosts}
               ariaLabel="Play builder rink"
             />
-            {note && <div className={`toast${note.bad ? ' bad-toast' : ''}`}>{note.text}</div>}
+            {note && !aim && <div className={`toast${note.bad ? ' bad-toast' : ''}`}>{note.text}</div>}
           </div>
+
+          {editing && (step === 2 || step === 3) && !playing && editing.m.puck && (
+            <div className={`puckbar${aim ? ' aiming' : ''}`}>
+              {aim ? (
+                <>
+                  <span>
+                    <b>{aim === 'pass' ? 'Now tap the player who gets the pass.' : aim === 'pickup' ? 'Now tap the player who gets the puck.' : 'Now tap where the puck goes on the ice.'}</b>
+                  </span>
+                  <button className="secondary small" onClick={() => setAim(null)}>
+                    Cancel
+                  </button>
+                </>
+              ) : editing.m.puck.holder ? (
+                <>
+                  <span>
+                    <b>{editing.m.puck.holder}</b> has the puck in this move.
+                  </span>
+                  <button className={aim === 'pass' ? 'primary small' : 'secondary small'} onClick={() => setAim(aim === 'pass' ? null : 'pass')}>
+                    Pass
+                  </button>
+                  <button className={aim === 'dump' ? 'primary small' : 'secondary small'} onClick={() => setAim(aim === 'dump' ? null : 'dump')}>
+                    Dump / clear
+                  </button>
+                  {!p.home.includes(editing.m.puck.holder) && (
+                    <button className="secondary small" onClick={() => shoot(editing.m.puck!.holder!)}>
+                      Shoot
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span>The puck is loose in this move.</span>
+                  <button className={aim === 'pickup' ? 'primary small' : 'secondary small'} onClick={() => setAim(aim === 'pickup' ? null : 'pickup')}>
+                    Someone gets it
+                  </button>
+                  <button className={aim === 'dump' ? 'primary small' : 'secondary small'} onClick={() => setAim(aim === 'dump' ? null : 'dump')}>
+                    Move it
+                  </button>
+                </>
+              )}
+            </div>
+          )}
 
           <div className="row tight wrap">
             {step >= 2 && (
@@ -708,7 +784,7 @@ export function Wizard({
                 <span>Name this version (only you see it)</span>
                 <input value={version.name} onChange={(e) => patchVersion({ name: e.target.value }, `name-${vi}`)} placeholder="We get the puck" />
               </label>
-              <p className="small">Drag players and the puck to show what happens in this version. Then the play freezes and the kid answers.</p>
+              <p className="small">Drag players to show what happens in this version, and use the buttons under the rink to pass or dump. Then the play freezes and the kid answers.</p>
               <div className="row tight wrap">
                 <button className="ghost small" onClick={() => addVersion(version)}>
                   Copy this version
@@ -810,26 +886,12 @@ export function Wizard({
                   onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                 />
               </label>
-              {editing && step <= 3 && (
+              {editing && step === 1 && (
                 <div className="puckbox">
                   {editing.m.puck?.holder === sel ? (
-                    <>
-                      <span className="small">
-                        <strong>{sel} has the puck.</strong> Pass to:
-                      </span>
-                      <div className="chips">
-                        {[...(p.home.includes(sel) ? p.home : p.away), ...(p.home.includes(sel) ? p.away : p.home)]
-                          .filter((x) => x !== sel && x !== 'G')
-                          .map((x) => (
-                            <button key={x} className={`pchip small ${p.home.includes(x) ? 'home' : 'away'}`} onClick={() => giveTo(x, sel)}>
-                              {x}
-                            </button>
-                          ))}
-                      </div>
-                      <span className="muted small">
-                        {step === 1 ? 'This changes who starts with it.' : 'The pass happens during this move.'} Red players mean a turnover. To dump or shoot, drag the puck to an empty spot.
-                      </span>
-                    </>
+                    <span className="small">
+                      <strong>{sel} starts with the puck.</strong> You pass, dump or shoot in the next step.
+                    </span>
                   ) : (
                     <button className="secondary small" onClick={() => giveTo(sel, editing.m.puck?.holder ?? null)}>
                       Give {sel} the puck

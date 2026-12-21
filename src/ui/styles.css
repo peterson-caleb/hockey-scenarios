@@ -240,3 +240,8 @@ tr.clickable:hover { background: #f2f7fa; }
 .crash { max-width: 560px; margin: 40px auto; background: #fff; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
 .crash h2 { margin: 0; }
 .crash p { margin: 0; }
+.puckbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #fff; border: 2px solid var(--navy); border-radius: 12px; padding: 8px 10px; }
+.puckbar > span { flex: 1 1 180px; font-size: 15px; }
+.puckbar button { min-height: 40px; }
+.puckbar.aiming { border-color: #e8590c; background: #fff4ec; }
+.puckbar.aiming b { color: #b8430a; }
